@@ -52,11 +52,6 @@ CATALOGO_ESTADO_CACHE = {
     'atualizado_em': None
 }
 
-ESTADO_CLIENTES = {}
-
-# Frase padrão para manter opção de atendimento humano em todas as respostas
-OPCAO_ATENDENTE = "\n\nDigite 3 para falar com atendente"
-
 
 # ==================== REGRAS DE HORÁRIO ====================
 def esta_em_horario_atendimento():
@@ -98,10 +93,10 @@ def esta_em_horario_atendimento():
 def obter_mensagem_fora_horario():
     """Retorna a mensagem padrão para fora do horário"""
     return (
-        "Nosso horário de atendimento é de segunda a sexta de 8h às 20h, "
-        "sábado de 9h às 20h, domingos e feriados de 9h às 14h. "
-        "Retornaremos sua mensagem assim que possível."
-        f"{OPCAO_ATENDENTE}"
+        "Agora estamos fora do horário de atendimento. "
+        "Atendemos de segunda a sexta de 8h às 20h, sábado de 9h às 20h, "
+        "e domingos e feriados de 9h às 14h. "
+        "Deixe sua mensagem que retornamos assim que possível 💚"
     )
 
 
@@ -113,7 +108,6 @@ def detectar_solicitacao_humano(mensagem):
 
     mensagem_normalizada = " ".join(mensagem.lower().strip().split())
 
-    # Prioridade para atalho direto no menu
     if mensagem_normalizada in {'3', '3️⃣'}:
         return True
 
@@ -190,9 +184,8 @@ def processar_solicitacao_atendimento_humano(numero_cliente, mensagem):
     )
 
     return (
-        "Entendi! Vou encaminhar seu atendimento para um atendente humano. "
-        "Um farmacêutico entrará em contato com você em breve. ⏳"
-        f"{OPCAO_ATENDENTE}"
+        "Perfeito! Já encaminhei você para um atendente humano 😊 "
+        "Um farmacêutico vai te chamar em instantes."
     )
 
 
@@ -351,33 +344,20 @@ def resolver_categoria_por_escolha(escolha, catalogo):
 
 
 def montar_menu_categorias(catalogo):
-    """Monta texto com menu de categorias do catálogo."""
+    """Monta texto conversacional com categorias disponíveis."""
     categorias = catalogo.get('categorias', [])
 
     if not categorias:
         return "No momento, nosso catálogo está em atualização."
 
-    linhas = [
-        "🛍️ *Catálogo de Produtos - Drogaria Cloe*",
-        "",
-        "Escolha uma categoria:"
-    ]
+    nomes = [categoria.get('nome', categoria.get('id', 'Categoria')) for categoria in categorias]
+    lista_categorias = ', '.join(nomes)
 
-    for indice, categoria in enumerate(categorias, start=1):
-        nome = categoria.get('nome', categoria.get('id', 'Categoria'))
-        descricao = categoria.get('descricao', '').strip()
-        linha = f"{indice}️⃣ {nome}"
-        if descricao:
-            linha += f" — {descricao}"
-        linhas.append(linha)
-
-    linhas.extend([
-        "",
-        "Digite o número ou o nome da categoria.",
-        "Se preferir, digite *catalogo completo* para ver tudo."
-    ])
-
-    return '\n'.join(linhas)
+    return (
+        "Temos várias opções por aqui 😊\n"
+        f"Categorias disponíveis: {lista_categorias}.\n"
+        "Me diz qual tipo de produto você quer ver e eu te mostro."
+    )
 
 
 def formatar_catalogo_texto(catalogo, categoria=None):
@@ -481,6 +461,101 @@ def buscar_produto(nome_produto, catalogo=None):
             resultados.append(produto)
 
     return resultados
+
+
+def detectar_categoria_na_mensagem(mensagem_normalizada, catalogo):
+    """Detecta categoria citada diretamente na mensagem do cliente."""
+    if not mensagem_normalizada:
+        return None
+
+    mapa_alias = {
+        'medicamentos': 'medicamentos',
+        'higiene': 'higiene',
+        'beleza': 'beleza',
+        'infantil': 'infantil',
+        'vitamina': 'vitaminas',
+        'vitaminas': 'vitaminas',
+        'suplementos': 'vitaminas',
+    }
+
+    for termo, categoria_id in mapa_alias.items():
+        if termo in mensagem_normalizada:
+            return resolver_categoria_por_escolha(categoria_id, catalogo)
+
+    for categoria in catalogo.get('categorias', []):
+        categoria_id = normalizar_texto(categoria.get('id', ''))
+        categoria_nome = normalizar_texto(categoria.get('nome', ''))
+        if categoria_id and categoria_id in mensagem_normalizada:
+            return categoria
+        if categoria_nome and categoria_nome in mensagem_normalizada:
+            return categoria
+
+    return None
+
+
+def formatar_lista_categoria_conversacional(catalogo, categoria_obj, limite=8):
+    """Formata produtos de uma categoria sem menu numerado."""
+    categoria_id = categoria_obj.get('id')
+    nome_categoria = categoria_obj.get('nome', categoria_id or 'categoria')
+    produtos = [p for p in catalogo.get('produtos', []) if p.get('categoria') == categoria_id]
+
+    if not produtos:
+        return f"No momento não encontrei itens em {nome_categoria}. Quer ver outra categoria? 😊"
+
+    nome_categoria_norm = normalizar_texto(nome_categoria)
+    if nome_categoria_norm == 'medicamentos':
+        titulo = "Aqui estão alguns medicamentos que temos:"
+    elif nome_categoria_norm == 'higiene':
+        titulo = "Aqui estão alguns produtos de higiene que temos:"
+    elif nome_categoria_norm in {'vitaminas', 'vitaminas e suplementos'}:
+        titulo = "Aqui estão algumas vitaminas e suplementos que temos:"
+    else:
+        titulo = f"Aqui estão alguns itens de {nome_categoria.lower()} que temos:"
+
+    linhas = [titulo, ""]
+    for produto in produtos[:limite]:
+        nome = produto.get('nome', 'Produto')
+        preco = formatar_preco(produto.get('preco'))
+        linhas.append(f"▫️ {nome} - {preco}")
+
+    linhas.append("")
+    linhas.append("Se quiser, eu te ajudo a encontrar algo mais específico.")
+    return '\n'.join(linhas)
+
+
+def detectar_produto_na_mensagem(mensagem_normalizada, catalogo):
+    """Tenta identificar produto específico citado na mensagem."""
+    if not mensagem_normalizada:
+        return None
+
+    melhor_produto = None
+    maior_tamanho_nome = 0
+
+    for produto in catalogo.get('produtos', []):
+        nome_normalizado = normalizar_texto(produto.get('nome', ''))
+        if not nome_normalizado:
+            continue
+
+        if nome_normalizado in mensagem_normalizada:
+            tamanho_nome = len(nome_normalizado)
+            if tamanho_nome > maior_tamanho_nome:
+                melhor_produto = produto
+                maior_tamanho_nome = tamanho_nome
+
+    return melhor_produto
+
+
+def extrair_termo_preco(mensagem_normalizada):
+    """Extrai termo de busca para mensagens de preço."""
+    gatilhos = ['quanto custa', 'preco de', 'preço de', 'valor de', 'valor do', 'preco do', 'preço do']
+
+    for gatilho in gatilhos:
+        if gatilho in mensagem_normalizada:
+            termo = mensagem_normalizada.split(gatilho, 1)[1].strip(' ?!.:')
+            if termo:
+                return termo
+
+    return ''
 
 
 def enviar_imagem(para_numero, imagem_url, legenda=None):
@@ -600,153 +675,113 @@ def webhook_receive():
 
 # ==================== LÓGICA DE ATENDIMENTO ====================
 def processar_mensagem_atendimento(mensagem, numero_cliente):
-    """
-    Processa a mensagem dentro do horário de atendimento.
-
-    Mantém compatibilidade com o fluxo atual e adiciona navegação
-    de catálogo por categorias.
-    """
+    """Processa mensagens em horário de atendimento com conversa natural."""
     mensagem_original = (mensagem or '').strip()
     mensagem_normalizada = normalizar_texto(mensagem_original)
     catalogo = carregar_catalogo()
 
-    # Fluxo de continuidade: cliente escolhe categoria após abrir o catálogo
-    if ESTADO_CLIENTES.get(numero_cliente) == 'aguardando_categoria_catalogo':
-        if mensagem_normalizada in {'cancelar', 'menu', 'voltar'}:
-            ESTADO_CLIENTES.pop(numero_cliente, None)
-            return (
-                "Tudo bem! Voltei ao menu principal.\n\n"
-                "1️⃣ Consultar medicamentos\n"
-                "2️⃣ Fazer pedido\n"
-                "3️⃣ Falar com atendente\n"
-                "4️⃣ Horário e endereço\n"
-                "5️⃣ Ver catálogo de produtos"
-                f"{OPCAO_ATENDENTE}"
-            )
+    if not mensagem_normalizada:
+        return "Pode me mandar sua dúvida? 😊 Estou aqui para te ajudar!"
 
-        if mensagem_normalizada in {'catalogo completo', 'catalogo', 'catálogo completo'}:
-            ESTADO_CLIENTES.pop(numero_cliente, None)
-            enviar_catalogo_completo(numero_cliente)
-            return (
-                "Pronto! Enviei o catálogo completo para você.\n"
-                "Se quiser, também posso filtrar por categoria."
-                f"{OPCAO_ATENDENTE}"
-            )
+    # Saudações
+    if mensagem_normalizada in {'oi', 'ola', 'olá', 'oii', 'oiii'}:
+        return "Olá! 😊 Tudo bem? Como posso te ajudar hoje?"
+    if 'bom dia' in mensagem_normalizada:
+        return "Bom dia! ☀️ Em que posso ser útil?"
+    if 'boa tarde' in mensagem_normalizada:
+        return "Boa tarde! 🌤️ Como posso ajudar?"
+    if 'boa noite' in mensagem_normalizada:
+        return "Boa noite! 🌙 Estou aqui para te atender!"
 
-        categoria_escolhida = resolver_categoria_por_escolha(mensagem_original, catalogo)
-        if categoria_escolhida:
-            ESTADO_CLIENTES.pop(numero_cliente, None)
-            enviar_produtos_categoria(numero_cliente, categoria_escolhida.get('id'))
-            return (
-                f"Perfeito! Acabei de enviar os produtos de *{categoria_escolhida.get('nome', 'categoria')}*.\n"
-                "Se quiser outra categoria, digite *catálogo*."
-                f"{OPCAO_ATENDENTE}"
-            )
+    # Respostas gerais
+    if any(termo in mensagem_normalizada for termo in ['obrigado', 'obrigada', 'valeu', 'agradeco', 'agradeço']):
+        return "Por nada! 😊 Qualquer coisa é só chamar!"
 
+    if any(termo in mensagem_normalizada for termo in ['tchau', 'ate logo', 'até logo', 'falou', 'ate mais', 'até mais']):
+        return "Até logo! 💚 Volte sempre!"
+
+    # Horário e funcionamento
+    if any(termo in mensagem_normalizada for termo in ['horario', 'horário', 'que horas', 'esta aberto', 'está aberto', 'funcionamento']):
         return (
-            "Não consegui identificar a categoria informada.\n\n"
-            f"{montar_menu_categorias(catalogo)}"
-            f"{OPCAO_ATENDENTE}"
+            "Nosso horário é:\n"
+            "Segunda a sexta: 8h às 20h\n"
+            "Sábado: 9h às 20h\n"
+            "Domingos e feriados: 9h às 14h.\n"
+            "Se quiser, também te ajudo a encontrar um produto agora 😊"
         )
 
-    # Atalhos para catálogo
-    if mensagem_normalizada in {'5', '5️⃣'} or any(
-        termo in mensagem_normalizada
-        for termo in ['catalogo', 'catálogo', 'produtos', 'precos', 'preços', 'preco', 'preço', 'valores']
-    ):
-        if 'completo' in mensagem_normalizada:
-            enviar_catalogo_completo(numero_cliente)
+    categoria_detectada = detectar_categoria_na_mensagem(mensagem_normalizada, catalogo)
+
+    # Catálogo conversacional
+    if any(termo in mensagem_normalizada for termo in ['catalogo', 'catálogo', 'produtos', 'precos', 'preços', 'o que voces vendem', 'o que vocês vendem']):
+        if categoria_detectada:
+            return formatar_lista_categoria_conversacional(catalogo, categoria_detectada)
+
+        return (
+            "Temos diversos produtos! Me conta o que você está procurando? "
+            "Pode ser medicamento, produtos de higiene, beleza, infantil, vitaminas... qual te interessa?"
+        )
+
+    if categoria_detectada:
+        return formatar_lista_categoria_conversacional(catalogo, categoria_detectada)
+
+    # Consulta de preço específica
+    if any(termo in mensagem_normalizada for termo in ['quanto custa', 'preco de', 'valor de', 'valor do', 'preco do']):
+        termo_preco = extrair_termo_preco(mensagem_normalizada)
+        resultados = buscar_produto(termo_preco, catalogo) if termo_preco else []
+
+        if resultados:
+            produto = resultados[0]
             return (
-                "Catálogo completo enviado ✅\n"
-                "Para ver por categoria, digite *catálogo* novamente."
-                f"{OPCAO_ATENDENTE}"
+                f"{produto.get('nome', 'Esse produto')} está por {formatar_preco(produto.get('preco'))}. "
+                "Se quiser, eu já separo para você 😊"
             )
 
-        ESTADO_CLIENTES[numero_cliente] = 'aguardando_categoria_catalogo'
-        return f"{montar_menu_categorias(catalogo)}{OPCAO_ATENDENTE}"
+        return "Não achei esse item no momento 😕 Se quiser, me diga o nome completo que eu procuro de novo."
 
-    # Busca direta de produto
+    # Busca de produto por menção direta
+    if mensagem_normalizada not in {'remedio', 'remedios', 'medicamento', 'medicamentos', 'dipirona'}:
+        produto_citado = detectar_produto_na_mensagem(mensagem_normalizada, catalogo)
+        if not produto_citado and len(mensagem_normalizada.split()) <= 4:
+            resultados_rapidos = buscar_produto(mensagem_original, catalogo)
+            produto_citado = resultados_rapidos[0] if resultados_rapidos else None
+
+        if produto_citado:
+            return (
+                f"Temos sim! {produto_citado.get('nome', 'Esse produto')} está {formatar_preco(produto_citado.get('preco'))}. "
+                "Quer que eu separe para você? 😊"
+            )
+
+    # Intenção de medicamentos
+    if any(termo in mensagem_normalizada for termo in ['remedio', 'remedios', 'medicamento', 'medicamentos', 'dipirona']):
+        return "Claro! Qual medicamento você precisa? Pode me passar o nome ou a foto da receita 📸"
+
+    # Pedido/compra
+    if any(termo in mensagem_normalizada for termo in ['pedido', 'comprar', 'compra', 'entrega']):
+        return (
+            "Perfeito! Me manda os produtos que você precisa (ou a foto da receita 📸) "
+            "que eu te ajudo com o pedido."
+        )
+
+    # Busca explícita
     if mensagem_normalizada.startswith('buscar '):
         termo_busca = mensagem_original[7:].strip()
         resultados = buscar_produto(termo_busca, catalogo)
 
-        if not resultados:
-            return (
-                f"Não encontrei produtos para *{termo_busca}*.\n"
-                "Digite *catálogo* para ver as categorias disponíveis."
-                f"{OPCAO_ATENDENTE}"
-            )
+        if resultados:
+            linhas = [f"Encontrei estes itens para {termo_busca}:", ""]
+            for produto in resultados[:8]:
+                linhas.append(f"▫️ {produto.get('nome', 'Produto')} - {formatar_preco(produto.get('preco'))}")
+            linhas.append("")
+            linhas.append("Se quiser, eu já te ajudo com o pedido 🙂")
+            return '\n'.join(linhas)
 
-        linhas = [f"🔎 Resultados para *{termo_busca}*:", ""]
-        for produto in resultados[:8]:
-            linhas.append(f"• *{produto.get('nome', 'Produto')}* — {formatar_preco(produto.get('preco'))}")
-        linhas.append("")
-        linhas.append("Se quiser, digite *catálogo* para navegar por categoria.")
-        linhas.append(OPCAO_ATENDENTE.strip())
-        return '\n'.join(linhas)
+        return f"Ainda não encontrei {termo_busca} no catálogo. Quer que eu te mostre opções parecidas?"
 
-    # Exemplos de respostas automáticas existentes
-    if any(palavra in mensagem_normalizada for palavra in ['oi', 'ola', 'bom dia', 'boa tarde', 'boa noite']):
-        return (
-            "Olá! Bem-vindo à Drogaria Cloe! 😊\n\n"
-            "Como posso te ajudar hoje?\n\n"
-            "1️⃣ Consultar medicamentos\n"
-            "2️⃣ Fazer pedido\n"
-            "3️⃣ Falar com atendente\n"
-            "4️⃣ Horário e endereço\n"
-            "5️⃣ Ver catálogo de produtos"
-            f"{OPCAO_ATENDENTE}"
-        )
-
-    elif mensagem_normalizada in {'1', '1️⃣'} or 'medicamento' in mensagem_normalizada:
-        return (
-            "Para consultar medicamentos, me informe:\n"
-            "• Nome do medicamento\n"
-            "• Ou envie a foto da receita 📸\n"
-            "• Para preços e itens, digite *catálogo*"
-            f"{OPCAO_ATENDENTE}"
-        )
-
-    elif mensagem_normalizada in {'2', '2️⃣'} or 'pedido' in mensagem_normalizada:
-        return (
-            "Para fazer um pedido:\n"
-            "• Me envie a lista de medicamentos\n"
-            "• Ou a foto da receita 📸\n\n"
-            "Entregas em até 30 minutos! 🚀"
-            f"{OPCAO_ATENDENTE}"
-        )
-
-    elif mensagem_normalizada in {'3', '3️⃣'} or 'atendente' in mensagem_normalizada:
-        return (
-            "Você será atendido por um de nossos farmacêuticos em breve. ⏳\n"
-            "Por favor, aguarde um momento..."
-            f"{OPCAO_ATENDENTE}"
-        )
-
-    elif mensagem_normalizada in {'4', '4️⃣'} or 'horario' in mensagem_normalizada or 'endereco' in mensagem_normalizada:
-        return (
-            "📍 *Drogaria Cloe*\n\n"
-            "⏰ *Horário de atendimento:*\n"
-            "Segunda a Sexta: 8h às 20h\n"
-            "Sábado: 9h às 20h\n"
-            "Domingo e Feriados: 9h às 14h\n\n"
-            "📞 Telefone: (XX) XXXX-XXXX\n"
-            "📍 Endereço: [Seu endereço aqui]"
-            f"{OPCAO_ATENDENTE}"
-        )
-
-    else:
-        # Resposta padrão para mensagens não reconhecidas
-        return (
-            "Recebi sua mensagem! 📩\n\n"
-            "Se preferir, escolha uma opção:\n"
-            "1️⃣ Medicamentos\n"
-            "2️⃣ Fazer pedido\n"
-            "3️⃣ Atendente\n"
-            "4️⃣ Horário e endereço\n"
-            "5️⃣ Ver catálogo de produtos"
-            f"{OPCAO_ATENDENTE}"
-        )
+    return (
+        "Desculpa, não entendi bem 😅 Pode me explicar melhor o que você precisa? "
+        "Estou aqui para ajudar!"
+    )
 
 
 # ==================== ENVIAR MENSAGENS ====================
