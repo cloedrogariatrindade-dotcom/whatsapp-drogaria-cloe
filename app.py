@@ -37,6 +37,9 @@ TIMEZONE = pytz.timezone('America/Sao_Paulo')
 # Arquivo para registrar solicitações de atendimento humano
 SOLICITACOES_FILE = '/tmp/solicitacoes_atendimento.json'
 
+# Arquivo para registrar pedidos deixados fora do horário
+PEDIDOS_FORA_HORARIO_FILE = '/tmp/pedidos_fora_horario.json'
+
 # Catálogo de produtos
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CATALOGO_FILE = os.path.join(BASE_DIR, 'catalogo_produtos.json')
@@ -101,13 +104,52 @@ def esta_em_horario_atendimento():
         return inicio <= minutos_atual < fim
 
 
-def obter_mensagem_fora_horario():
-    """Retorna a mensagem padrão para fora do horário"""
+def formatar_hora_atual(now):
+    """Formata hora para o padrão conversacional (ex: 23h, 22h30)."""
+    if now.minute == 0:
+        return f"{now.hour}h"
+    return f"{now.hour}h{now.minute:02d}"
+
+
+def obter_frase_tempo_retorno(now):
+    """Retorna frase dinâmica para quando o pedido será tratado."""
+    dia_semana = now.weekday()  # 0=Segunda, 6=Domingo
+    minutos_atual = now.hour * 60 + now.minute
+
+    # Domingo após 14h
+    if dia_semana == 6 and minutos_atual >= 14 * 60:
+        return "na segunda-feira"
+
+    # Madrugada (00:00 até 07:59)
+    if 0 <= now.hour < 8:
+        return "assim que abrirmos"
+
+    # Noite (20:00 em diante)
+    if now.hour >= 20:
+        return "pra amanhã"
+
+    # Fora do horário por padrão
+    return "assim que abrirmos"
+
+
+def obter_mensagem_fora_horario(nome_cliente=None, referencia=None):
+    """Retorna a mensagem acolhedora para fora do horário com dados dinâmicos."""
+    now = referencia or datetime.now(TIMEZONE)
+    hora_atual = formatar_hora_atual(now)
+    frase_retorno = obter_frase_tempo_retorno(now)
+
+    saudacao = f"Olá, {nome_cliente}! 👋" if nome_cliente else "Olá! 👋"
+
     return (
-        "Agora estamos fora do horário de atendimento. "
-        "Atendemos de segunda a sexta de 8h às 20h, sábado de 9h às 20h, "
-        "e domingos e feriados de 9h às 14h. "
-        "Deixe sua mensagem que retornamos assim que possível 💚"
+        f"{saudacao}\n\n"
+        "Sou a Cloé da Drogaria Cloé! 💊\n\n"
+        "Nosso horário de atendimento é:\n"
+        "- *Seg a sex:* 8h às 20h\n"
+        "- *Sáb:* 9h às 20h\n"
+        "- *Dom e feriados:* 9h às 14h\n\n"
+        f"Como já são {hora_atual}, nosso atendimento presencial já encerrou. "
+        "Mas deixe sua mensagem com o que precisa que assim que disponíveis, iremos lhe atender! 🥰\n\n"
+        f"Precisa de alguma coisa? Posso anotar seu pedido {frase_retorno}! 😊"
     )
 
 
@@ -166,6 +208,62 @@ def salvar_solicitacao_atendimento(numero, mensagem, status='pendente'):
         json.dump(solicitacoes, arquivo, ensure_ascii=False, indent=2)
 
     return registro
+
+
+def carregar_pedidos_fora_horario():
+    """Carrega pedidos deixados fora do horário de atendimento."""
+    if not os.path.exists(PEDIDOS_FORA_HORARIO_FILE):
+        return []
+
+    try:
+        with open(PEDIDOS_FORA_HORARIO_FILE, 'r', encoding='utf-8') as arquivo:
+            dados = json.load(arquivo)
+            return dados if isinstance(dados, list) else []
+    except (json.JSONDecodeError, OSError) as e:
+        logger.warning(f"⚠️ Falha ao carregar pedidos fora do horário: {str(e)}")
+        return []
+
+
+def salvar_pedidos_fora_horario(pedidos):
+    """Persiste pedidos deixados fora do horário de atendimento."""
+    with open(PEDIDOS_FORA_HORARIO_FILE, 'w', encoding='utf-8') as arquivo:
+        json.dump(pedidos, arquivo, ensure_ascii=False, indent=2)
+
+
+def registrar_evento_fora_horario(numero, tipo, mensagem=None, nome_cliente=None, status=None):
+    """Registra eventos de conversa fora do horário (aviso e pedidos)."""
+    pedidos = carregar_pedidos_fora_horario()
+    pedidos.append({
+        'numero': numero,
+        'nome_cliente': nome_cliente,
+        'tipo': tipo,
+        'mensagem': mensagem,
+        'data_hora': datetime.now(TIMEZONE).isoformat(),
+        'status': status or tipo
+    })
+    salvar_pedidos_fora_horario(pedidos)
+
+
+def cliente_ja_recebeu_aviso_fora_horario(numero):
+    """Verifica se o último evento do cliente fora do horário foi o aviso inicial."""
+    pedidos = carregar_pedidos_fora_horario()
+
+    for item in reversed(pedidos):
+        if item.get('numero') == numero:
+            return item.get('tipo') == 'aviso_fora_horario'
+
+    return False
+
+
+def registrar_pedido_fora_horario(numero, mensagem, nome_cliente=None):
+    """Registra pedido/mensagem do cliente para retorno futuro."""
+    registrar_evento_fora_horario(
+        numero=numero,
+        tipo='pedido_fora_horario',
+        mensagem=mensagem,
+        nome_cliente=nome_cliente,
+        status='pendente_fora_horario'
+    )
 
 
 def notificar_atendente(numero, mensagem, registro):
@@ -730,6 +828,38 @@ def enviar_imagem(para_numero, imagem_url, legenda=None):
         return None
 
 
+def extrair_nome_perfil_whatsapp(value, numero_cliente):
+    """Tenta extrair nome do perfil WhatsApp do payload recebido."""
+    contatos = value.get('contacts', []) if isinstance(value, dict) else []
+
+    for contato in contatos:
+        if contato.get('wa_id') != numero_cliente:
+            continue
+
+        profile = contato.get('profile', {}) if isinstance(contato, dict) else {}
+        nome = (profile.get('name') or '').strip()
+        if nome:
+            return nome
+
+    return None
+
+
+def processar_fluxo_fora_horario(numero_cliente, mensagem, nome_cliente=None):
+    """Controla aviso inicial fora do horário e registro de pedidos."""
+    if not cliente_ja_recebeu_aviso_fora_horario(numero_cliente):
+        registrar_evento_fora_horario(
+            numero=numero_cliente,
+            tipo='aviso_fora_horario',
+            nome_cliente=nome_cliente,
+            status='aviso_enviado'
+        )
+        return obter_mensagem_fora_horario(nome_cliente=nome_cliente)
+
+    registrar_pedido_fora_horario(numero_cliente, mensagem, nome_cliente=nome_cliente)
+    logger.info("📝 Pedido fora do horário salvo | número=%s", numero_cliente)
+    return "Anotado! Vamos te retornar assim que possível! 💚"
+
+
 # ==================== WEBHOOK VERIFICATION ====================
 @app.route('/webhook/whatsapp', methods=['GET'])
 def webhook_verify():
@@ -778,6 +908,7 @@ def webhook_receive():
                     from_number = message['from']
                     message_id = message['id']
                     message_type = message['type']
+                    nome_cliente = extrair_nome_perfil_whatsapp(value, from_number)
 
                     # Processar apenas mensagens de texto
                     if message_type == 'text':
@@ -786,8 +917,11 @@ def webhook_receive():
 
                         # NOVA PRIORIDADE: horário primeiro
                         if not esta_em_horario_atendimento():
-                            # FORA DO HORÁRIO: sempre mensagem padrão (ignora pedido de atendente)
-                            resposta = obter_mensagem_fora_horario()
+                            resposta = processar_fluxo_fora_horario(
+                                numero_cliente=from_number,
+                                mensagem=text_received,
+                                nome_cliente=nome_cliente
+                            )
                         else:
                             # DENTRO DO HORÁRIO: decidir entre atendente humano ou chatbot padrão
                             if detectar_solicitacao_humano(text_received):
