@@ -784,9 +784,9 @@ def detectar_intencao_promocao(mensagem_normalizada):
 
 
 def mensagem_catalogo_temporariamente_indisponivel():
-    """Mensagem padrão enquanto o catálogo do ASASYS é preparado."""
+    """Mensagem padrão - sempre redireciona para atendente (sem exibição de preços)."""
     return (
-        "No momento, para consultar produtos e preços, é só falar com nossa equipe! 😊 "
+        "Para consultar produtos, disponibilidade e valores, por favor fale com nossa equipe! 😊\n\n"
         "Digite 'atendente' ou me conte o que você precisa que te ajudo a conectar com um farmacêutico!"
     )
 
@@ -1001,22 +1001,24 @@ def processar_mensagem_atendimento(mensagem, numero_cliente):
             "Digite 'atendente' que te conecto com nossa equipe para consultar as ofertas atuais."
         )
 
-    # CATÁLOGO TEMPORARIAMENTE DESABILITADO
-    # Mantemos as funções de catálogo no código para reativação rápida
-    # após conclusão da integração definitiva com o ASASYS.
+    # PRODUTOS E PREÇOS - SEMPRE REDIRECIONA PARA ATENDENTE
+    # Sistema não informa valores - todos os pedidos vão para atendimento humano
     if any(termo in mensagem_normalizada for termo in [
-        'catalogo', 'catálogo', 'produtos', 'precos', 'preços',
-        'o que voces vendem', 'o que vocês vendem', 'quanto custa',
-        'preco de', 'preço de', 'valor de', 'valor do', 'preco do',
-        'medicamento', 'medicamentos', 'remedio', 'remédios', 'remedios'
+        'catalogo', 'catálogo', 'produtos', 'produto', 'precos', 'preços', 'preco', 'preço',
+        'o que voces vendem', 'o que vocês vendem', 'quanto custa', 'quanto é', 'quanto fica',
+        'preco de', 'preço de', 'valor de', 'valor do', 'preco do', 'quanto ta', 'quanto está',
+        'medicamento', 'medicamentos', 'remedio', 'remédios', 'remedios', 'tem ', 'vende',
+        'dipirona', 'paracetamol', 'dorflex', 'buscopan', 'ibuprofeno',  # exemplos de medicamentos comuns
+        'vitamina', 'shampoo', 'sabonete', 'fralda', 'creme',  # outros produtos
+        'disponibilidade', 'disponivel', 'disponível', 'estoque'
     ]):
         return mensagem_catalogo_temporariamente_indisponivel()
 
     # Pedido/compra
     if any(termo in mensagem_normalizada for termo in ['pedido', 'comprar', 'compra', 'entrega']):
         return (
-            "Perfeito! Me manda os produtos que você precisa (ou a foto da receita 📸) "
-            "que eu te ajudo com o pedido."
+            "Perfeito! Me conte o que você precisa (ou envie a foto da receita 📸) "
+            "que vou te conectar com nossa equipe para finalizar seu pedido! 😊"
         )
 
     return (

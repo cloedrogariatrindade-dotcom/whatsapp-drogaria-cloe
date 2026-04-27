@@ -1,0 +1,39 @@
+services:
+  # Web Service - WhatsApp Webhook
+  - type: web
+    name: whatsapp-webhook
+    env: python
+    region: oregon
+    plan: free  # Pode ser: free, starter, standard, pro
+    branch: main
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /health
+    
+    # Variáveis de ambiente (você precisa configurar os valores no Dashboard)
+    envVars:
+      - key: WHATSAPP_TOKEN
+        sync: false  # Definir manualmente no Dashboard
+      - key: PHONE_NUMBER_ID
+        sync: false  # Definir manualmente no Dashboard
+      - key: VERIFY_TOKEN
+        sync: false  # Definir manualmente no Dashboard
+      - key: PYTHON_VERSION
+        value: 3.11.0
+      - key: PORT
+        value: 10000
+    
+    # Diretórios persistentes para uploads de imagens
+    disk:
+      name: promocoes-storage
+      mountPath: /opt/render/project/src/static/uploads
+      sizeGB: 1
+
+  # Cron Job - Manter serviço ativo (opcional - apenas para plano free)
+  # Descomente as linhas abaixo se quiser usar um cron job para evitar que o serviço durma
+  # - type: cron
+  #   name: keep-alive-ping
+  #   env: python
+  #   schedule: "*/10 * * * *"  # A cada 10 minutos
+  #   buildCommand: pip install requests
+  #   startCommand: python -c "import requests; requests.get('https://whatsapp-webhook.onrender.com/health')"

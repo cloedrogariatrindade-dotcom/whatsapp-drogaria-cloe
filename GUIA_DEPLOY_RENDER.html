@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guia de Deploy - WhatsApp Webhook no Render.com</title>
+    <style>
+        :root {
+            --whatsapp-green: #25D366;
+            --whatsapp-dark: #075E54;
+            --whatsapp-light: #DCF8C6;
+            --warning-orange: #FF9800;
+            --error-red: #F44336;
+            --success-green: #4CAF50;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--whatsapp-dark) 0%, var(--whatsapp-green) 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.95;
+        }
+
+        .nav {
+            background: #f5f5f5;
+            padding: 20px;
+            border-bottom: 3px solid var(--whatsapp-green);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .nav-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+        }
+
+        .nav-link {
+            background: white;
+            padding: 12px;
+            text-align: center;
+            border-radius: 8px;
+            text-decoration: none;
+            color: var(--whatsapp-dark);
+            font-weight: bold;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .nav-link:hover {
+            background: var(--whatsapp-green);
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .section {
+            margin-bottom: 60px;
+            scroll-margin-top: 100px;
+        }
+
+        .section h2 {
+            color: var(--whatsapp-dark);
+            font-size: 2em;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 4px solid var(--whatsapp-green);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .section-icon {
+            font-size: 1.2em;
+            background: var(--whatsapp-green);
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .section h3 {
+            color: var(--whatsapp-green);
+            font-size: 1.5em;
+            margin: 25px 0 15px 0;
+        }
+
+        .step {
+            background: #f9f9f9;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 12px;
+            border-left: 5px solid var(--whatsapp-green);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .step-number {
+            display: inline-block;
+            background: var(--whatsapp-green);
+            color: white;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 35px;
+            font-weight: bold;
+            margin-right: 10px;
+            font-size: 1.1em;
+        }
+
+        .alert {
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border-left: 5px solid;
+            display: flex;
+            align-items: start;
+            gap: 15px;
+        }
+
+        .alert-icon {
+            font-size: 1.5em;
+            flex-shrink: 0;
+        }
+
+        .alert-warning {
+            background: #FFF3E0;
+            border-color: var(--warning-orange);
+            color: #E65100;
+        }
+
+        .alert-info {
+            background: #E3F2FD;
+            border-color: #2196F3;
+            color: #0D47A1;
+        }
+
+        .alert-success {
+            background: #E8F5E9;
+            border-color: var(--success-green);
+            color: #1B5E20;
+        }
+
+        .alert-error {
+            background: #FFEBEE;
+            border-color: var(--error-red);
+            color: #B71C1C;
+        }
+
+        .code-block {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 15px 0;
+            position: relative;
+            font-family: 'Courier New', monospace;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: var(--whatsapp-green);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: all 0.3s;
+        }
+
+        .copy-btn:hover {
+            background: var(--whatsapp-dark);
+            transform: scale(1.05);
+        }
+
+        .copy-btn:active {
+            transform: scale(0.95);
+        }
+
+        .variable-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .variable-table th {
+            background: var(--whatsapp-green);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: bold;
+        }
+
+        .variable-table td {
+            padding: 15px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .variable-table tr:hover {
+            background: var(--whatsapp-light);
+        }
+
+        .checklist {
+            list-style: none;
+        }
+
+        .checklist li {
+            padding: 15px;
+            margin: 10px 0;
+            background: white;
+            border-radius: 8px;
+            border: 2px solid #e0e0e0;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .checklist li:hover {
+            border-color: var(--whatsapp-green);
+            transform: translateX(5px);
+        }
+
+        .checklist li::before {
+            content: "☐ ";
+            font-size: 1.3em;
+            margin-right: 10px;
+            color: var(--whatsapp-green);
+        }
+
+        .btn-primary {
+            background: var(--whatsapp-green);
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .btn-primary:hover {
+            background: var(--whatsapp-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+
+        .screenshot-placeholder {
+            background: linear-gradient(135deg, #f5f5f5 0%, #e0e0e0 100%);
+            border: 2px dashed #999;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            margin: 20px 0;
+            color: #666;
+            font-style: italic;
+        }
+
+        .links-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .link-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            border: 2px solid var(--whatsapp-green);
+            text-decoration: none;
+            color: inherit;
+            transition: all 0.3s;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .link-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+            background: var(--whatsapp-light);
+        }
+
+        .link-card h4 {
+            color: var(--whatsapp-green);
+            margin-bottom: 10px;
+        }
+
+        ul, ol {
+            margin-left: 30px;
+            margin-top: 10px;
+        }
+
+        li {
+            margin: 8px 0;
+        }
+
+        .footer {
+            background: var(--whatsapp-dark);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .tooltip {
+            position: relative;
+            display: inline-block;
+            border-bottom: 1px dotted var(--whatsapp-green);
+            cursor: help;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .nav-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📱 Guia de Deploy - WhatsApp Webhook</h1>
+            <p>Passo a passo completo para colocar seu sistema no ar usando Render.com</p>
+        </div>
+
+        <nav class="nav">
+            <div class="nav-grid">
+                <a href="#preparacao" class="nav-link">1️⃣ Preparação</a>
+                <a href="#conta" class="nav-link">2️⃣ Criar Conta</a>
+                <a href="#deploy" class="nav-link">3️⃣ Deploy</a>
+                <a href="#variaveis" class="nav-link">4️⃣ Variáveis</a>
+                <a href="#webhook" class="nav-link">5️⃣ Webhook</a>
+                <a href="#testar" class="nav-link">6️⃣ Testar</a>
+                <a href="#dominio" class="nav-link">7️⃣ Domínio</a>
+                <a href="#problemas" class="nav-link">8️⃣ Problemas</a>
+                <a href="#atualizar" class="nav-link">9️⃣ Atualizar</a>
+                <a href="#painel" class="nav-link">🔟 Painel</a>
+            </div>
+        </nav>
+
+        <div class="content">
+            <!-- SEÇÃO 1: PREPARAÇÃO -->
+            <section id="preparacao" class="section">
+                <h2><span class="section-icon">📋</span>Seção 1: Preparação</h2>
+                
+                <div class="alert alert-info">
+                    <span class="alert-icon">ℹ️</span>
+                    <div>
+                        <strong>O que você precisa antes de começar?</strong>
+                        <p>Certifique-se de ter tudo pronto antes de iniciar o processo de deploy.</p>
+                    </div>
+                </div>
+
+                <h3>✅ Checklist de Pré-requisitos</h3>
+                <ul class="checklist">
+                    <li>Conta no GitHub (para hospedar o código)</li>
+                    <li>Conta no Meta for Developers (Facebook Developers)</li>
+                    <li>Número de telefone verificado no WhatsApp Business</li>
+                    <li>Código do projeto pronto (já temos!)</li>
+                    <li>Email válido para criar conta no Render.com</li>
+                    <li>Cartão de crédito (opcional - Render tem plano gratuito)</li>
+                </ul>
+
+                <h3>📝 Informações que você vai precisar</h3>
+                <table class="variable-table">
+                    <thead>
+                        <tr>
+                            <th>Informação</th>
+                            <th>Onde Conseguir</th>
+                            <th>Exemplo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>WHATSAPP_TOKEN</strong></td>
+                            <td>Meta for Developers → Seu App → WhatsApp → API Setup</td>
+                            <td>EAAxxxxxxxxxxxxx...</td>
+                        </tr>
+                        <tr>
+                            <td><strong>PHONE_NUMBER_ID</strong></td>
+                            <td>Meta for Developers → Seu App → WhatsApp → API Setup</td>
+                            <td>123456789012345</td>
+                        </tr>
+                        <tr>
+                            <td><strong>VERIFY_TOKEN</strong></td>
+                            <td>Você cria uma senha qualquer (ex: meutoken123)</td>
+                            <td>drogariacloe2024</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="alert alert-warning">
+                    <span class="alert-icon">⚠️</span>
+                    <div>
+                        <strong>Importante!</strong>
+                        <p>Anote essas informações em um local seguro. Você vai precisar delas durante o processo de configuração.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 2: CRIAR CONTA RENDER -->
+            <section id="conta" class="section">
+                <h2><span class="section-icon">👤</span>Seção 2: Criar Conta no Render.com</h2>
+
+                <div class="step">
+                    <h3><span class="step-number">1</span>Acesse o site do Render</h3>
+                    <p>Abra seu navegador e vá para: <a href="https://render.com" target="_blank"><strong>https://render.com</strong></a></p>
+                    <a href="https://render.com" target="_blank" class="btn-primary">🚀 Ir para Render.com</a>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">2</span>Clique em "Get Started"</h3>
+                    <div class="screenshot-placeholder">
+                        📸 Procure pelo botão "Get Started" ou "Sign Up" no canto superior direito da página
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">3</span>Escolha o método de cadastro</h3>
+                    <p>Você pode criar conta usando:</p>
+                    <ul>
+                        <li><strong>GitHub</strong> (Recomendado - conecta automaticamente seus repositórios)</li>
+                        <li><strong>GitLab</strong></li>
+                        <li><strong>Google</strong></li>
+                        <li><strong>Email</strong></li>
+                    </ul>
+                    <div class="alert alert-success">
+                        <span class="alert-icon">💡</span>
+                        <div>
+                            <strong>Dica:</strong> Use GitHub para facilitar! Assim você não precisa conectar depois.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">4</span>Complete o cadastro</h3>
+                    <p>Siga as instruções na tela:</p>
+                    <ul>
+                        <li>Confirme seu email (se necessário)</li>
+                        <li>Escolha um nome para sua conta</li>
+                        <li>Preencha informações básicas</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">5</span>Autorize acesso ao GitHub</h3>
+                    <p>Se você escolheu GitHub:</p>
+                    <ul>
+                        <li>Uma janela vai abrir pedindo autorização</li>
+                        <li>Clique em "Authorize Render"</li>
+                        <li>Escolha quais repositórios o Render pode acessar (pode ser "All repositories" ou apenas o do WhatsApp)</li>
+                    </ul>
+                </div>
+
+                <div class="alert alert-info">
+                    <span class="alert-icon">✅</span>
+                    <div>
+                        <strong>Conta criada!</strong>
+                        <p>Agora você tem acesso ao Dashboard do Render. Vamos fazer o deploy!</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 3: FAZER DEPLOY -->
+            <section id="deploy" class="section">
+                <h2><span class="section-icon">🚀</span>Seção 3: Fazer Deploy Passo a Passo</h2>
+
+                <div class="alert alert-info">
+                    <span class="alert-icon">📚</span>
+                    <div>
+                        <strong>Duas formas de fazer deploy:</strong>
+                        <p>1. <strong>Via Blueprint</strong> (automático - recomendado)<br>
+                        2. <strong>Manual</strong> (mais controle)</p>
+                        <p>Vamos usar o método Blueprint por ser mais fácil!</p>
+                    </div>
+                </div>
+
+                <h3>🎯 Método 1: Deploy com Blueprint (Recomendado)</h3>
+
+                <div class="step">
+                    <h3><span class="step-number">1</span>Prepare o repositório GitHub</h3>
+                    <p>Primeiro, você precisa enviar o código para o GitHub:</p>
+                    
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button>
+                        <pre># No terminal, dentro da pasta do projeto:
+git init
+git add .
+git commit -m "Primeiro commit - WhatsApp Webhook"
+git branch -M main
+git remote add origin https://github.com/SEU_USUARIO/whatsapp-webhook.git
+git push -u origin main</pre>
+                    </div>
+
+                    <div class="alert alert-warning">
+                        <span class="alert-icon">⚠️</span>
+                        <div>
+                            <strong>Lembre-se:</strong> Substitua "SEU_USUARIO" pelo seu usuário do GitHub!
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">2</span>Adicione o arquivo render.yaml</h3>
+                    <p>Certifique-se de que o arquivo <code>render.yaml</code> está na raiz do projeto (já está incluído neste guia!).</p>
+                    <div class="alert alert-success">
+                        <span class="alert-icon">✅</span>
+                        <div>
+                            Este arquivo contém todas as configurações necessárias para o Render.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">3</span>No Dashboard do Render, clique em "New +"</h3>
+                    <div class="screenshot-placeholder">
+                        📸 No canto superior direito, clique no botão azul "New +" e selecione "Blueprint"
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">4</span>Conecte seu repositório</h3>
+                    <ul>
+                        <li>Procure pelo repositório "whatsapp-webhook" na lista</li>
+                        <li>Se não aparecer, clique em "Configure account" para dar acesso</li>
+                        <li>Clique em "Connect" ao lado do repositório correto</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">5</span>Configure o Blueprint</h3>
+                    <p>O Render vai detectar automaticamente o arquivo <code>render.yaml</code>:</p>
+                    <ul>
+                        <li>Nome do service: <strong>whatsapp-webhook</strong></li>
+                        <li>Plano: <strong>Free</strong> (ou escolha outro)</li>
+                        <li>Clique em "Apply"</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">6</span>Aguarde o deploy</h3>
+                    <div class="alert alert-info">
+                        <span class="alert-icon">⏳</span>
+                        <div>
+                            <strong>O deploy pode levar de 3 a 10 minutos...</strong>
+                            <p>Você verá logs em tempo real mostrando o progresso:</p>
+                            <ul>
+                                <li>✅ Building... (instalando dependências)</li>
+                                <li>✅ Deploying... (colocando no ar)</li>
+                                <li>✅ Live! (sistema funcionando)</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">7</span>Copie a URL do seu serviço</h3>
+                    <p>Quando o deploy terminar, você verá uma URL como:</p>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button>
+                        <pre>https://whatsapp-webhook-xxxx.onrender.com</pre>
+                    </div>
+                    <div class="alert alert-success">
+                        <span class="alert-icon">🎉</span>
+                        <div>
+                            <strong>Parabéns! Seu serviço está no ar!</strong>
+                            <p>Mas ainda precisa configurar as variáveis de ambiente...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <h3>🛠️ Método 2: Deploy Manual (Alternativo)</h3>
+                
+                <div class="step">
+                    <h3><span class="step-number">1</span>Clique em "New +" → "Web Service"</h3>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">2</span>Conecte o repositório GitHub</h3>
+                    <p>Igual ao método Blueprint</p>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">3</span>Preencha as configurações manualmente:</h3>
+                    <table class="variable-table">
+                        <tr>
+                            <td><strong>Name</strong></td>
+                            <td>whatsapp-webhook</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Environment</strong></td>
+                            <td>Python 3</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Region</strong></td>
+                            <td>Oregon (US West) - mais próximo</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Branch</strong></td>
+                            <td>main</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Build Command</strong></td>
+                            <td><code>pip install -r requirements.txt</code></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Start Command</strong></td>
+                            <td><code>gunicorn app:app</code></td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">4</span>Escolha o plano</h3>
+                    <ul>
+                        <li><strong>Free</strong>: Gratuito, mas dorme após 15 min sem uso</li>
+                        <li><strong>Starter ($7/mês)</strong>: Sempre ligado, mais rápido</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">5</span>Clique em "Create Web Service"</h3>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 4: VARIÁVEIS DE AMBIENTE -->
+            <section id="variaveis" class="section">
+                <h2><span class="section-icon">🔐</span>Seção 4: Configurar Variáveis de Ambiente</h2>
+
+                <div class="alert alert-warning">
+                    <span class="alert-icon">🔑</span>
+                    <div>
+                        <strong>Muito Importante!</strong>
+                        <p>Sem essas variáveis, o sistema NÃO vai funcionar. Preste bastante atenção nesta etapa!</p>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">1</span>No Dashboard do Render, vá para seu serviço</h3>
+                    <p>Clique no nome do serviço "whatsapp-webhook"</p>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">2</span>Clique na aba "Environment"</h3>
+                    <div class="screenshot-placeholder">
+                        📸 Procure pela aba "Environment" no menu lateral esquerdo
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">3</span>Clique em "Add Environment Variable"</h3>
+                    <p>Você vai adicionar 3 variáveis. Para cada uma:</p>
+                </div>
+
+                <h3>📋 Variável 1: WHATSAPP_TOKEN</h3>
+                <div class="step">
+                    <p><strong>Como conseguir:</strong></p>
+                    <ol>
+                        <li>Acesse: <a href="https://developers.facebook.com/" target="_blank">developers.facebook.com</a></li>
+                        <li>Entre no seu app do WhatsApp</li>
+                        <li>Menu lateral: WhatsApp → API Setup</li>
+                        <li>Procure por "Temporary access token" ou "Token de acesso"</li>
+                        <li>Copie o token (começa com EAA...)</li>
+                    </ol>
+                    <p><strong>No Render:</strong></p>
+                    <ul>
+                        <li>Key: <code>WHATSAPP_TOKEN</code></li>
+                        <li>Value: Cole o token que você copiou</li>
+                        <li>Clique em "Add"</li>
+                    </ul>
+                    <div class="alert alert-warning">
+                        <span class="alert-icon">⏰</span>
+                        <div>
+                            <strong>Atenção:</strong> Tokens temporários expiram em 24h. Para produção, gere um token permanente!
+                        </div>
+                    </div>
+                </div>
+
+                <h3>📋 Variável 2: PHONE_NUMBER_ID</h3>
+                <div class="step">
+                    <p><strong>Como conseguir:</strong></p>
+                    <ol>
+                        <li>No mesmo lugar (developers.facebook.com → Seu App → WhatsApp → API Setup)</li>
+                        <li>Procure por "Phone Number ID"</li>
+                        <li>É um número longo (15 dígitos)</li>
+                        <li>Copie esse número</li>
+                    </ol>
+                    <p><strong>No Render:</strong></p>
+                    <ul>
+                        <li>Key: <code>PHONE_NUMBER_ID</code></li>
+                        <li>Value: Cole o ID do número</li>
+                        <li>Clique em "Add"</li>
+                    </ul>
+                </div>
+
+                <h3>📋 Variável 3: VERIFY_TOKEN</h3>
+                <div class="step">
+                    <p><strong>Como criar:</strong></p>
+                    <p>Esta você inventa! Pode ser qualquer senha/texto. Por exemplo:</p>
+                    <ul>
+                        <li><code>drogariacloe2024</code></li>
+                        <li><code>meutoken123</code></li>
+                        <li><code>webhook_verify_token</code></li>
+                    </ul>
+                    <div class="alert alert-info">
+                        <span class="alert-icon">💡</span>
+                        <div>
+                            <strong>Importante:</strong> Anote esse token! Você vai usar na próxima etapa para configurar o webhook no Meta.
+                        </div>
+                    </div>
+                    <p><strong>No Render:</strong></p>
+                    <ul>
+                        <li>Key: <code>VERIFY_TOKEN</code></li>
+                        <li>Value: Digite o token que você inventou</li>
+                        <li>Clique em "Add"</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">4</span>Verifique todas as variáveis</h3>
+                    <p>Você deve ter agora 3 variáveis configuradas:</p>
+                    <div class="code-block">
+                        <pre>✅ WHATSAPP_TOKEN = EAAxxxxxxxxxxxxxxx...
+✅ PHONE_NUMBER_ID = 123456789012345
+✅ VERIFY_TOKEN = drogariacloe2024</pre>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">5</span>O serviço vai reiniciar automaticamente</h3>
+                    <div class="alert alert-success">
+                        <span class="alert-icon">🔄</span>
+                        <div>
+                            Aguarde 1-2 minutos para o serviço reiniciar com as novas variáveis.
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 5: CONFIGURAR WEBHOOK -->
+            <section id="webhook" class="section">
+                <h2><span class="section-icon">🔗</span>Seção 5: Configurar Webhook no Meta/Facebook</h2>
+
+                <div class="alert alert-info">
+                    <span class="alert-icon">🎯</span>
+                    <div>
+                        <strong>O que é webhook?</strong>
+                        <p>É a conexão entre o WhatsApp e seu sistema. Quando alguém manda mensagem, o WhatsApp "avisa" seu sistema através do webhook.</p>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">1</span>Acesse Meta for Developers</h3>
+                    <p>Vá para: <a href="https://developers.facebook.com/" target="_blank">developers.facebook.com</a></p>
+                    <a href="https://developers.facebook.com/" target="_blank" class="btn-primary">🔗 Ir para Meta Developers</a>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">2</span>Entre no seu app WhatsApp</h3>
+                    <ul>
+                        <li>Clique em "My Apps" (Meus Apps)</li>
+                        <li>Selecione o app do WhatsApp que você criou</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">3</span>Vá para WhatsApp → Configuration</h3>
+                    <p>No menu lateral esquerdo:</p>
+                    <ul>
+                        <li>WhatsApp</li>
+                        <li>Configuration (Configuração)</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">4</span>Encontre a seção "Webhooks"</h3>
+                    <p>Clique em "Configure webhooks" ou "Edit" se já existir</p>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">5</span>Preencha os campos do webhook</h3>
+                    
+                    <p><strong>Callback URL:</strong></p>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button>
+                        <pre>https://SEU-SERVICO.onrender.com/webhook</pre>
+                    </div>
+                    <div class="alert alert-warning">
+                        <span class="alert-icon">⚠️</span>
+                        <div>
+                            Substitua "SEU-SERVICO" pela URL que o Render gerou para você!<br>
+                            Exemplo: <code>https://whatsapp-webhook-xxxx.onrender.com/webhook</code>
+                        </div>
+                    </div>
+
+                    <p><strong>Verify Token:</strong></p>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button>
+                        <pre>drogariacloe2024</pre>
+                    </div>
+                    <div class="alert alert-info">
+                        <span class="alert-icon">🔑</span>
+                        <div>
+                            Use o MESMO token que você configurou nas variáveis de ambiente!
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">6</span>Clique em "Verify and Save"</h3>
+                    <p>O Meta vai verificar se seu webhook está funcionando:</p>
+                    <ul>
+                        <li>✅ Se der certo: "Webhook verified successfully!"</li>
+                        <li>❌ Se der erro: Veja a seção "Solução de Problemas"</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">7</span>Configure os campos que você quer receber</h3>
+                    <p>Logo abaixo, em "Webhook fields", marque:</p>
+                    <ul class="checklist">
+                        <li>✅ messages (obrigatório)</li>
+                        <li>✅ message_status (opcional)</li>
+                    </ul>
+                    <p>Clique em "Subscribe" para cada um.</p>
+                </div>
+
+                <div class="alert alert-success">
+                    <span class="alert-icon">🎉</span>
+                    <div>
+                        <strong>Webhook configurado!</strong>
+                        <p>Agora o WhatsApp está conectado ao seu sistema. Vamos testar!</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 6: TESTAR O SISTEMA -->
+            <section id="testar" class="section">
+                <h2><span class="section-icon">🧪</span>Seção 6: Testar o Sistema</h2>
+
+                <h3>🔍 Teste 1: Verificar se o serviço está online</h3>
+                <div class="step">
+                    <h3><span class="step-number">1</span>Acesse a URL raiz do seu serviço</h3>
+                    <p>No navegador, abra:</p>
+                    <div class="code-block">
+                        <pre>https://SEU-SERVICO.onrender.com/</pre>
+                    </div>
+                    <p>Você deve ver uma mensagem como:</p>
+                    <div class="code-block">
+                        <pre>✅ WhatsApp Webhook está rodando!</pre>
+                    </div>
+                </div>
+
+                <h3>💬 Teste 2: Enviar mensagem de teste via WhatsApp</h3>
+                <div class="step">
+                    <h3><span class="step-number">1</span>Abra o WhatsApp no seu celular</h3>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">2</span>Mande mensagem para o número de teste</h3>
+                    <p>No Meta for Developers, você configurou um número de teste. Mande "Oi" para esse número.</p>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">3</span>Verifique os logs no Render</h3>
+                    <ul>
+                        <li>Vá para o Dashboard do Render</li>
+                        <li>Clique no seu serviço</li>
+                        <li>Vá para a aba "Logs"</li>
+                        <li>Você deve ver mensagens mostrando que recebeu a mensagem</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">4</span>Você deve receber resposta automática</h3>
+                    <div class="alert alert-success">
+                        <span class="alert-icon">✅</span>
+                        <div>
+                            Se recebeu resposta no WhatsApp, está funcionando perfeitamente!
+                        </div>
+                    </div>
+                </div>
+
+                <h3>🎁 Teste 3: Testar o comando "promoções"</h3>
+                <div class="step">
+                    <h3><span class="step-number">1</span>Mande a palavra "promoções" (ou "promocoes")</h3>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">2</span>Você deve receber a lista de promoções</h3>
+                    <p>Se não houver promoções cadastradas ainda, vai receber:</p>
+                    <div class="code-block">
+                        <pre>"No momento não temos promoções disponíveis."</pre>
+                    </div>
+                </div>
+
+                <h3>🛠️ Teste 4: Verificar endpoints da API</h3>
+                <div class="step">
+                    <p>Acesse no navegador:</p>
+                    <ul>
+                        <li><code>https://SEU-SERVICO.onrender.com/health</code> → Deve retornar "OK"</li>
+                        <li><code>https://SEU-SERVICO.onrender.com/promocoes</code> → Lista de promoções (JSON)</li>
+                    </ul>
+                </div>
+
+                <div class="alert alert-info">
+                    <span class="alert-icon">📊</span>
+                    <div>
+                        <strong>Dica:</strong> Use ferramentas como Postman ou Insomnia para testar as APIs de forma mais detalhada.
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 7: DOMÍNIO PERSONALIZADO -->
+            <section id="dominio" class="section">
+                <h2><span class="section-icon">🌐</span>Seção 7: Configurar Domínio Personalizado</h2>
+
+                <div class="alert alert-info">
+                    <span class="alert-icon">🎯</span>
+                    <div>
+                        <strong>Por que usar domínio próprio?</strong>
+                        <p>Em vez de <code>whatsapp-webhook-xxxx.onrender.com</code>, você pode usar <code>api.drogariacloe.com</code></p>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning">
+                    <span class="alert-icon">💰</span>
+                    <div>
+                        <strong>Atenção:</strong> Domínio personalizado requer plano pago no Render (a partir de $7/mês)
+                    </div>
+                </div>
+
+                <h3>📋 Passo 1: Configurar no Render</h3>
+                <div class="step">
+                    <h3><span class="step-number">1</span>No Dashboard, vá para "Settings"</h3>
+                    <p>Clique na aba "Settings" do seu serviço</p>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">2</span>Procure por "Custom Domains"</h3>
+                    <p>Desça até encontrar a seção de domínios personalizados</p>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">3</span>Clique em "Add Custom Domain"</h3>
+                    <p>Digite o domínio que você quer usar:</p>
+                    <div class="code-block">
+                        <pre>api.drogariacloe.com</pre>
+                    </div>
+                    <p>ou</p>
+                    <div class="code-block">
+                        <pre>whatsapp.drogariacloe.com</pre>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">4</span>Copie os registros DNS que aparecem</h3>
+                    <p>O Render vai mostrar algo como:</p>
+                    <div class="code-block">
+                        <pre>Tipo: CNAME
+Nome: api
+Valor: whatsapp-webhook-xxxx.onrender.com</pre>
+                    </div>
+                </div>
+
+                <h3>🌍 Passo 2: Configurar DNS do seu domínio</h3>
+                <div class="step">
+                    <h3><span class="step-number">1</span>Acesse o painel do seu provedor de domínio</h3>
+                    <p>Onde você registrou drogariacloe.com (ex: Registro.br, GoDaddy, Hostgator, etc.)</p>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">2</span>Vá para Gerenciamento de DNS</h3>
+                    <p>Procure por "DNS", "Zona DNS" ou "Manage DNS"</p>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">3</span>Adicione o registro CNAME</h3>
+                    <table class="variable-table">
+                        <thead>
+                            <tr>
+                                <th>Campo</th>
+                                <th>Valor</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Tipo</td>
+                                <td>CNAME</td>
+                            </tr>
+                            <tr>
+                                <td>Nome/Host</td>
+                                <td>api (ou whatsapp)</td>
+                            </tr>
+                            <tr>
+                                <td>Valor/Aponta para</td>
+                                <td>whatsapp-webhook-xxxx.onrender.com</td>
+                            </tr>
+                            <tr>
+                                <td>TTL</td>
+                                <td>3600 (ou deixe padrão)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">4</span>Salve as alterações</h3>
+                    <div class="alert alert-warning">
+                        <span class="alert-icon">⏰</span>
+                        <div>
+                            <strong>Propagação DNS pode levar até 48 horas</strong>
+                            <p>Geralmente funciona em 10-30 minutos, mas pode demorar mais.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <h3>🔒 Passo 3: Ativar SSL (HTTPS)</h3>
+                <div class="step">
+                    <p>O Render ativa SSL automaticamente! Depois que o DNS propagar:</p>
+                    <ul>
+                        <li>Aguarde alguns minutos</li>
+                        <li>O Render vai gerar certificado SSL gratuito</li>
+                        <li>Seu domínio vai funcionar com HTTPS 🔒</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">5</span>Atualize o webhook no Meta</h3>
+                    <p>Volte para o Meta for Developers e atualize a Callback URL:</p>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button>
+                        <pre>https://api.drogariacloe.com/webhook</pre>
+                    </div>
+                </div>
+
+                <div class="alert alert-success">
+                    <span class="alert-icon">🎉</span>
+                    <div>
+                        <strong>Domínio personalizado configurado!</strong>
+                        <p>Agora seu webhook tem um endereço profissional.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 8: SOLUÇÃO DE PROBLEMAS -->
+            <section id="problemas" class="section">
+                <h2><span class="section-icon">🔧</span>Seção 8: Solução de Problemas Comuns</h2>
+
+                <h3>❌ Problema 1: "Webhook verification failed"</h3>
+                <div class="step">
+                    <p><strong>Possíveis causas:</strong></p>
+                    <ul>
+                        <li>VERIFY_TOKEN está diferente entre Render e Meta</li>
+                        <li>URL do webhook está errada (falta /webhook no final)</li>
+                        <li>Serviço está offline ou reiniciando</li>
+                    </ul>
+                    <p><strong>Solução:</strong></p>
+                    <ol>
+                        <li>Verifique se o VERIFY_TOKEN é exatamente igual nos dois lugares</li>
+                        <li>Certifique-se que a URL termina com <code>/webhook</code></li>
+                        <li>Acesse a URL do serviço no navegador para ver se está online</li>
+                        <li>Veja os logs no Render para identificar o erro</li>
+                    </ol>
+                </div>
+
+                <h3>❌ Problema 2: "Não recebo mensagens no WhatsApp"</h3>
+                <div class="step">
+                    <p><strong>Checklist:</strong></p>
+                    <ul class="checklist">
+                        <li>Webhook está configurado e verificado no Meta?</li>
+                        <li>Campo "messages" está subscribed?</li>
+                        <li>WHATSAPP_TOKEN e PHONE_NUMBER_ID estão corretos?</li>
+                        <li>Você está mandando mensagem do número correto?</li>
+                        <li>O serviço está online (não dormindo)?</li>
+                    </ul>
+                    <p><strong>Como verificar logs:</strong></p>
+                    <ol>
+                        <li>Dashboard do Render → Seu serviço → Logs</li>
+                        <li>Procure por erros em vermelho</li>
+                        <li>Veja se as mensagens estão chegando mas dando erro ao responder</li>
+                    </ol>
+                </div>
+
+                <h3>❌ Problema 3: "Service is sleeping" (Plano Free)</h3>
+                <div class="step">
+                    <p><strong>Explicação:</strong></p>
+                    <p>No plano gratuito, o Render "dorme" o serviço após 15 minutos sem uso.</p>
+                    <p><strong>Soluções:</strong></p>
+                    <ul>
+                        <li><strong>Opção 1:</strong> Upgrade para plano Starter ($7/mês) - sempre ligado</li>
+                        <li><strong>Opção 2:</strong> Usar um serviço de "ping" para manter ativo (ex: UptimeRobot)</li>
+                        <li><strong>Opção 3:</strong> Aceitar que a primeira mensagem pode demorar 30s-1min</li>
+                    </ul>
+                </div>
+
+                <h3>❌ Problema 4: "Token expirado"</h3>
+                <div class="step">
+                    <p><strong>Sintoma:</strong> Mensagens param de funcionar depois de 24h</p>
+                    <p><strong>Causa:</strong> Token temporário expirou</p>
+                    <p><strong>Solução:</strong></p>
+                    <ol>
+                        <li>Vá para Meta for Developers</li>
+                        <li>Gere um token de longa duração (60 dias ou permanente)</li>
+                        <li>Atualize a variável WHATSAPP_TOKEN no Render</li>
+                        <li>Aguarde o serviço reiniciar</li>
+                    </ol>
+                </div>
+
+                <h3>❌ Problema 5: "Build failed" durante deploy</h3>
+                <div class="step">
+                    <p><strong>Causas comuns:</strong></p>
+                    <ul>
+                        <li>Erro no requirements.txt</li>
+                        <li>Versão do Python incompatível</li>
+                        <li>Falta algum arquivo</li>
+                    </ul>
+                    <p><strong>Solução:</strong></p>
+                    <ol>
+                        <li>Leia os logs do build com atenção</li>
+                        <li>Verifique se o requirements.txt está correto</li>
+                        <li>Certifique-se que todos os arquivos foram commitados no Git</li>
+                        <li>Tente fazer build local primeiro: <code>pip install -r requirements.txt</code></li>
+                    </ol>
+                </div>
+
+                <h3>❌ Problema 6: "Promoções não aparecem"</h3>
+                <div class="step">
+                    <p><strong>Verificações:</strong></p>
+                    <ol>
+                        <li>Acesse <code>https://SEU-SERVICO.onrender.com/admin</code></li>
+                        <li>Veja se há promoções cadastradas</li>
+                        <li>Verifique se o arquivo promocoes.json existe e está acessível</li>
+                        <li>Olhe os logs quando digitar "promoções"</li>
+                    </ol>
+                </div>
+
+                <h3>❌ Problema 7: "413 Request Entity Too Large" ao enviar imagens</h3>
+                <div class="step">
+                    <p><strong>Causa:</strong> Imagem muito grande</p>
+                    <p><strong>Solução:</strong></p>
+                    <ul>
+                        <li>Comprima as imagens antes de fazer upload</li>
+                        <li>Tamanho máximo recomendado: 5MB</li>
+                        <li>Use ferramentas como TinyPNG ou Squoosh</li>
+                    </ul>
+                </div>
+
+                <div class="alert alert-info">
+                    <span class="alert-icon">💬</span>
+                    <div>
+                        <strong>Ainda com problemas?</strong>
+                        <p>Verifique sempre os logs no Render - eles são sua melhor ferramenta de debug!</p>
+                        <p>Dashboard → Seu Serviço → Logs (aba lateral)</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 9: ATUALIZAR CÓDIGO -->
+            <section id="atualizar" class="section">
+                <h2><span class="section-icon">🔄</span>Seção 9: Como Atualizar o Código Depois</h2>
+
+                <div class="alert alert-success">
+                    <span class="alert-icon">✨</span>
+                    <div>
+                        <strong>Boa notícia!</strong>
+                        <p>O Render faz deploy automático quando você atualiza o código no GitHub!</p>
+                    </div>
+                </div>
+
+                <h3>🚀 Processo de Atualização</h3>
+
+                <div class="step">
+                    <h3><span class="step-number">1</span>Faça alterações no código local</h3>
+                    <p>Edite os arquivos no seu computador normalmente</p>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">2</span>Teste localmente (opcional mas recomendado)</h3>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button>
+                        <pre>python app.py</pre>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">3</span>Commit e push para o GitHub</h3>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button>
+                        <pre>git add .
+git commit -m "Descrição da alteração"
+git push origin main</pre>
+                    </div>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">4</span>O Render detecta automaticamente!</h3>
+                    <p>Em alguns segundos:</p>
+                    <ul>
+                        <li>✅ Render detecta o novo commit</li>
+                        <li>✅ Inicia novo build automaticamente</li>
+                        <li>✅ Faz deploy da nova versão</li>
+                        <li>✅ Seu serviço é atualizado!</li>
+                    </ul>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">5</span>Acompanhe o deploy</h3>
+                    <ul>
+                        <li>Vá para o Dashboard do Render</li>
+                        <li>Você verá "Building..." e depois "Live"</li>
+                        <li>Acompanhe os logs em tempo real</li>
+                    </ul>
+                </div>
+
+                <h3>🛑 Desativar Auto-Deploy (se necessário)</h3>
+                <div class="step">
+                    <p>Se quiser fazer deploy manual:</p>
+                    <ol>
+                        <li>Dashboard → Seu Serviço → Settings</li>
+                        <li>Procure "Auto-Deploy"</li>
+                        <li>Desative a opção</li>
+                        <li>Agora você precisa clicar em "Manual Deploy" quando quiser atualizar</li>
+                    </ol>
+                </div>
+
+                <h3>⏪ Reverter para versão anterior</h3>
+                <div class="step">
+                    <p>Se algo der errado:</p>
+                    <ol>
+                        <li>Dashboard → Seu Serviço</li>
+                        <li>Clique em "Events" ou "Deploys"</li>
+                        <li>Encontre um deploy anterior que funcionava</li>
+                        <li>Clique em "Rollback to this version"</li>
+                    </ol>
+                </div>
+
+                <div class="alert alert-warning">
+                    <span class="alert-icon">💡</span>
+                    <div>
+                        <strong>Dica Profissional:</strong>
+                        <p>Use mensagens descritivas nos commits! Exemplos:</p>
+                        <ul>
+                            <li>✅ "Adiciona validação de CPF"</li>
+                            <li>✅ "Corrige bug no envio de imagens"</li>
+                            <li>❌ "fix"</li>
+                            <li>❌ "alteração"</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO 10: PAINEL DE PROMOÇÕES -->
+            <section id="painel" class="section">
+                <h2><span class="section-icon">🎁</span>Seção 10: Como Acessar o Painel de Promoções</h2>
+
+                <div class="alert alert-info">
+                    <span class="alert-icon">🎯</span>
+                    <div>
+                        <strong>Painel Administrativo</strong>
+                        <p>Interface web para gerenciar promoções sem precisar mexer no código!</p>
+                    </div>
+                </div>
+
+                <h3>🌐 Acessar o Painel</h3>
+                <div class="step">
+                    <h3><span class="step-number">1</span>Abra o navegador</h3>
+                    <p>Digite a URL do painel:</p>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button>
+                        <pre>https://SEU-SERVICO.onrender.com/admin</pre>
+                    </div>
+                    <p>ou com domínio personalizado:</p>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button>
+                        <pre>https://api.drogariacloe.com/admin</pre>
+                    </div>
+                </div>
+
+                <h3>➕ Adicionar Nova Promoção</h3>
+                <div class="step">
+                    <h3><span class="step-number">1</span>Clique em "Adicionar Nova Promoção"</h3>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">2</span>Preencha os campos:</h3>
+                    <table class="variable-table">
+                        <thead>
+                            <tr>
+                                <th>Campo</th>
+                                <th>Descrição</th>
+                                <th>Exemplo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Nome do Produto</strong></td>
+                                <td>Nome completo do produto</td>
+                                <td>Shampoo Pantene 400ml</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Preço Original</strong></td>
+                                <td>Preço sem desconto</td>
+                                <td>25.90</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Preço Promocional</strong></td>
+                                <td>Preço com desconto</td>
+                                <td>19.90</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Desconto (%)</strong></td>
+                                <td>Percentual de desconto</td>
+                                <td>23</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Imagem</strong></td>
+                                <td>Foto do produto (JPG, PNG)</td>
+                                <td>shampoo-pantene.jpg</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="step">
+                    <h3><span class="step-number">3</span>Clique em "Salvar Promoção"</h3>
+                    <div class="alert alert-success">
+                        <span class="alert-icon">✅</span>
+                        <div>
+                            A promoção é salva instantaneamente e já fica disponível no WhatsApp!
+                        </div>
+                    </div>
+                </div>
+
+                <h3>✏️ Editar Promoção Existente</h3>
+                <div class="step">
+                    <ol>
+                        <li>Na lista de promoções, clique em "Editar" na promoção desejada</li>
+                        <li>Faça as alterações necessárias</li>
+                        <li>Clique em "Salvar"</li>
+                    </ol>
+                </div>
+
+                <h3>🗑️ Excluir Promoção</h3>
+                <div class="step">
+                    <ol>
+                        <li>Clique em "Excluir" na promoção que deseja remover</li>
+                        <li>Confirme a exclusão</li>
+                    </ol>
+                    <div class="alert alert-warning">
+                        <span class="alert-icon">⚠️</span>
+                        <div>
+                            <strong>Atenção:</strong> Esta ação não pode ser desfeita!
+                        </div>
+                    </div>
+                </div>
+
+                <h3>🖼️ Dicas para Imagens</h3>
+                <div class="step">
+                    <ul>
+                        <li><strong>Formato:</strong> JPG ou PNG</li>
+                        <li><strong>Tamanho:</strong> Máximo 5MB</li>
+                        <li><strong>Dimensões recomendadas:</strong> 800x800px (quadrado)</li>
+                        <li><strong>Qualidade:</strong> Nítida e com boa iluminação</li>
+                        <li><strong>Fundo:</strong> Preferencialmente branco ou neutro</li>
+                    </ul>
+                </div>
+
+                <h3>📱 Ver as Promoções no WhatsApp</h3>
+                <div class="step">
+                    <p>Depois de adicionar promoções:</p>
+                    <ol>
+                        <li>Abra o WhatsApp</li>
+                        <li>Mande mensagem para o número configurado</li>
+                        <li>Digite: <strong>"promoções"</strong> ou <strong>"promocoes"</strong></li>
+                        <li>Você receberá a lista formatada com todas as promoções!</li>
+                    </ol>
+                </div>
+
+                <h3>🔐 Proteger o Painel (Opcional)</h3>
+                <div class="step">
+                    <p>Para adicionar autenticação ao painel:</p>
+                    <ol>
+                        <li>Adicione variáveis de ambiente no Render:</li>
+                    </ol>
+                    <div class="code-block">
+                        <pre>ADMIN_USER=admin
+ADMIN_PASSWORD=senha_segura_123</pre>
+                    </div>
+                    <p>Depois, modifique o código do painel para exigir login.</p>
+                </div>
+
+                <div class="alert alert-success">
+                    <span class="alert-icon">🎉</span>
+                    <div>
+                        <strong>Tudo pronto!</strong>
+                        <p>Agora você pode gerenciar promoções facilmente pelo painel web!</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- LINKS ÚTEIS -->
+            <section class="section">
+                <h2><span class="section-icon">🔗</span>Links Úteis</h2>
+                
+                <div class="links-grid">
+                    <a href="https://render.com" target="_blank" class="link-card">
+                        <h4>🚀 Render.com</h4>
+                        <p>Plataforma de hospedagem</p>
+                    </a>
+                    
+                    <a href="https://developers.facebook.com" target="_blank" class="link-card">
+                        <h4>📱 Meta for Developers</h4>
+                        <p>Configurar WhatsApp API</p>
+                    </a>
+                    
+                    <a href="https://render.com/docs" target="_blank" class="link-card">
+                        <h4>📚 Documentação Render</h4>
+                        <p>Guias e tutoriais</p>
+                    </a>
+                    
+                    <a href="https://developers.facebook.com/docs/whatsapp" target="_blank" class="link-card">
+                        <h4>📖 WhatsApp Business API</h4>
+                        <p>Documentação oficial</p>
+                    </a>
+                    
+                    <a href="https://dashboard.render.com" target="_blank" class="link-card">
+                        <h4>🎛️ Dashboard Render</h4>
+                        <p>Gerenciar seus serviços</p>
+                    </a>
+                    
+                    <a href="https://github.com" target="_blank" class="link-card">
+                        <h4>💻 GitHub</h4>
+                        <p>Hospedar código</p>
+                    </a>
+                </div>
+            </section>
+        </div>
+
+        <div class="footer">
+            <p><strong>🎉 Parabéns por completar o guia!</strong></p>
+            <p>Seu sistema WhatsApp está pronto para uso.</p>
+            <p style="margin-top: 20px; opacity: 0.8;">
+                📧 Dúvidas? Verifique os logs no Render ou consulte a documentação oficial.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Função para copiar código
+        function copyCode(button) {
+            const codeBlock = button.parentElement;
+            const code = codeBlock.querySelector('pre').textContent;
+            
+            navigator.clipboard.writeText(code).then(() => {
+                const originalText = button.textContent;
+                button.textContent = '✅ Copiado!';
+                button.style.background = '#4CAF50';
+                
+                setTimeout(() => {
+                    button.textContent = originalText;
+                    button.style.background = '#25D366';
+                }, 2000);
+            });
+        }
+
+        // Smooth scroll para links internos
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+
+        // Highlight da navegação ao scrollar
+        window.addEventListener('scroll', () => {
+            const sections = document.querySelectorAll('.section');
+            const navLinks = document.querySelectorAll('.nav-link');
+            
+            let current = '';
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop;
+                const sectionHeight = section.clientHeight;
+                if (pageYOffset >= sectionTop - 150) {
+                    current = section.getAttribute('id');
+                }
+            });
+
+            navLinks.forEach(link => {
+                link.style.background = '';
+                link.style.color = '';
+                if (link.getAttribute('href') === '#' + current) {
+                    link.style.background = 'var(--whatsapp-green)';
+                    link.style.color = 'white';
+                }
+            });
+        });
+    </script>
+</body>
+</html>

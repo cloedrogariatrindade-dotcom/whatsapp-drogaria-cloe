@@ -70,6 +70,66 @@ Envie mensagem no WhatsApp para testar!
 
 ---
 
+## 🌐 Deploy no Render.com
+
+### 📖 Guia Completo de Deploy
+
+Para fazer deploy completo do sistema no Render.com, siga nosso **[Guia Interativo de Deploy](GUIA_DEPLOY_RENDER.html)**
+
+O guia inclui:
+- ✅ Passo a passo ilustrado
+- ✅ Configuração de variáveis de ambiente
+- ✅ Setup do webhook no Meta/Facebook
+- ✅ Configuração de domínio personalizado
+- ✅ Solução de problemas comuns
+- ✅ Como atualizar o código depois
+
+### 🚀 Deploy Rápido (Resumo)
+
+**1. Prepare o repositório GitHub:**
+```bash
+git init
+git add .
+git commit -m "Initial commit"
+git branch -M main
+git remote add origin https://github.com/SEU_USUARIO/whatsapp-webhook.git
+git push -u origin main
+```
+
+**2. No Render.com:**
+- Crie conta em [render.com](https://render.com)
+- New + → Blueprint
+- Conecte seu repositório GitHub
+- O arquivo `render.yaml` já está configurado!
+
+**3. Configure as variáveis de ambiente:**
+
+| Variável | Onde Conseguir |
+|----------|----------------|
+| `WHATSAPP_TOKEN` | Meta Developers → Seu App → WhatsApp → API Setup |
+| `PHONE_NUMBER_ID` | Meta Developers → Seu App → WhatsApp → API Setup |
+| `VERIFY_TOKEN` | Você cria uma senha (ex: `drogariacloe2024`) |
+
+**4. Configure o webhook no Meta:**
+- URL: `https://SEU-SERVICO.onrender.com/webhook`
+- Verify Token: Mesmo valor que você configurou acima
+- Subscribe: `messages`
+
+### 📚 Documentação Adicional
+
+- **[GUIA_DEPLOY_RENDER.html](GUIA_DEPLOY_RENDER.html)** - Guia visual completo e interativo
+- **[DEPLOY_CHECKLIST.md](DEPLOY_CHECKLIST.md)** - Checklist passo a passo
+- **[VARIAVEIS_AMBIENTE.md](VARIAVEIS_AMBIENTE.md)** - Guia completo de variáveis
+
+### 💡 Dicas Importantes
+
+- **Plano Free:** Serviço "dorme" após 15 min sem uso (primeira mensagem pode demorar)
+- **Plano Starter ($7/mês):** Sempre ativo, ideal para produção
+- **Auto-deploy:** Cada push no GitHub atualiza automaticamente o serviço
+- **Logs:** Acesse no Dashboard do Render para debug
+
+---
+
 ## 📝 Personalizar Respostas
 
 Edite a função `processar_mensagem_atendimento()` no arquivo `app.py`.

@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Como Integrar ASASYS com WhatsApp - Passo a Passo</title>
+<style>
+:root {
+  --wpp-green: #25D366;
+  --wpp-dark: #075E54;
+  --wpp-teal: #128C7E;
+  --wpp-light: #DCF8C6;
+  --bg: #f0f2f5;
+  --card: #ffffff;
+  --text: #1a1a2e;
+  --text-sec: #555;
+  --border: #e0e0e0;
+  --code-bg: #1e1e2e;
+  --code-text: #cdd6f4;
+  --accent-orange: #f39c12;
+  --accent-red: #e74c3c;
+  --accent-blue: #3498db;
+  --success: #27ae60;
+  --warning: #f1c40f;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height:1.7; }
+
+/* HEADER */
+.hero {
+  background: linear-gradient(135deg, var(--wpp-dark) 0%, var(--wpp-teal) 40%, var(--wpp-green) 100%);
+  color:#fff; padding:60px 20px 50px; text-align:center; position:relative; overflow:hidden;
+}
+.hero::before {
+  content:''; position:absolute; inset:0;
+  background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='https://static.vecteezy.com/system/resources/previews/056/137/433/large_2x/overlapping-geometric-white-background-photo.jpg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+.hero h1 { font-size:2.6em; font-weight:800; margin-bottom:12px; position:relative; text-shadow:0 2px 8px rgba(0,0,0,.2); }
+.hero p { font-size:1.2em; opacity:.92; max-width:650px; margin:0 auto; position:relative; }
+.hero-badge {
+  display:inline-block; background:rgba(255,255,255,.2); border:1px solid rgba(255,255,255,.3);
+  padding:6px 18px; border-radius:50px; font-size:.85em; margin-top:18px; position:relative;
+  backdrop-filter:blur(4px);
+}
+
+/* NAV */
+.toc {
+  max-width:900px; margin:-30px auto 30px; background:var(--card); border-radius:16px;
+  box-shadow:0 4px 24px rgba(0,0,0,.1); padding:30px 35px; position:relative; z-index:2;
+}
+.toc h2 { font-size:1.3em; color:var(--wpp-dark); margin-bottom:16px; }
+.toc-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(250px,1fr)); gap:10px; }
+.toc-item {
+  display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:10px;
+  text-decoration:none; color:var(--text); transition:.2s; border:1px solid transparent;
+}
+.toc-item:hover { background:var(--wpp-light); border-color:var(--wpp-green); }
+.toc-num {
+  width:32px; height:32px; border-radius:50%; background:var(--wpp-green); color:#fff;
+  display:flex; align-items:center; justify-content:center; font-weight:700; font-size:.85em; flex-shrink:0;
+}
+.toc-label { font-size:.95em; font-weight:500; }
+
+/* MAIN */
+.container { max-width:900px; margin:0 auto; padding:0 20px 60px; }
+
+/* SECTION */
+.section {
+  background:var(--card); border-radius:16px; box-shadow:0 2px 16px rgba(0,0,0,.06);
+  margin-bottom:30px; overflow:hidden;
+}
+.section-header {
+  background: linear-gradient(135deg, var(--wpp-dark), var(--wpp-teal));
+  color:#fff; padding:22px 30px; display:flex; align-items:center; gap:14px;
+}
+.section-header .icon { font-size:1.8em; }
+.section-header h2 { font-size:1.4em; font-weight:700; }
+.section-body { padding:28px 30px; }
+
+/* STEPS */
+.step {
+  display:flex; gap:16px; margin-bottom:24px; padding-bottom:24px;
+  border-bottom:1px dashed var(--border);
+}
+.step:last-child { border-bottom:none; margin-bottom:0; padding-bottom:0; }
+.step-num {
+  width:38px; height:38px; border-radius:50%; background:linear-gradient(135deg, var(--wpp-green), var(--wpp-teal));
+  color:#fff; display:flex; align-items:center; justify-content:center;
+  font-weight:800; font-size:1em; flex-shrink:0; margin-top:2px;
+}
+.step-content { flex:1; }
+.step-content h3 { font-size:1.05em; color:var(--wpp-dark); margin-bottom:6px; }
+.step-content p { color:var(--text-sec); font-size:.95em; }
+
+/* CODE BLOCKS */
+.code-wrap {
+  position:relative; margin:14px 0; border-radius:10px; overflow:hidden;
+  border:1px solid #313244;
+}
+.code-header {
+  background:#313244; color:#bac2de; padding:8px 14px; font-size:.8em;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.copy-btn {
+  background:var(--wpp-green); color:#fff; border:none; padding:4px 12px;
+  border-radius:6px; font-size:.78em; cursor:pointer; font-weight:600; transition:.2s;
+}
+.copy-btn:hover { background:var(--wpp-dark); }
+.copy-btn.copied { background:var(--success); }
+pre {
+  background:var(--code-bg); color:var(--code-text); padding:16px 18px;
+  overflow-x:auto; font-size:.88em; line-height:1.6; margin:0;
+  font-family:'Cascadia Code','Fira Code',monospace;
+}
+code.inline {
+  background:#e8f5e9; color:var(--wpp-dark); padding:2px 7px; border-radius:4px;
+  font-size:.9em; font-family:'Cascadia Code','Fira Code',monospace;
+}
+
+/* TABLES */
+table { width:100%; border-collapse:collapse; margin:16px 0; font-size:.92em; }
+th {
+  background:var(--wpp-dark); color:#fff; padding:12px 14px; text-align:left;
+  font-weight:600; font-size:.9em; text-transform:uppercase; letter-spacing:.5px;
+}
+td { padding:11px 14px; border-bottom:1px solid var(--border); }
+tr:hover td { background:#f8fdf5; }
+
+/* ALERTS */
+.alert {
+  padding:14px 18px; border-radius:10px; margin:14px 0; display:flex;
+  align-items:flex-start; gap:10px; font-size:.93em;
+}
+.alert-success { background:#e8f8f0; border-left:4px solid var(--success); }
+.alert-warning { background:#fef9e7; border-left:4px solid var(--warning); }
+.alert-danger  { background:#fdedec; border-left:4px solid var(--accent-red); }
+.alert-info    { background:#eaf2f8; border-left:4px solid var(--accent-blue); }
+.alert .emoji  { font-size:1.3em; margin-top:1px; }
+
+/* OPTION CARDS */
+.options { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap:16px; margin:18px 0; }
+.option-card {
+  border:2px solid var(--border); border-radius:12px; padding:22px; transition:.25s;
+  position:relative; overflow:hidden;
+}
+.option-card:hover { border-color:var(--wpp-green); transform:translateY(-2px); box-shadow:0 6px 20px rgba(37,211,102,.12); }
+.option-card.recommended { border-color:var(--wpp-green); }
+.option-card.recommended::after {
+  content:'⭐ Recomendado'; position:absolute; top:12px; right:-30px;
+  background:var(--wpp-green); color:#fff; padding:3px 36px; font-size:.72em;
+  font-weight:700; transform:rotate(45deg);
+}
+.option-card h4 { color:var(--wpp-dark); margin-bottom:8px; font-size:1.05em; }
+.option-card p { color:var(--text-sec); font-size:.9em; }
+.option-card .badge {
+  display:inline-block; padding:3px 10px; border-radius:20px;
+  font-size:.75em; font-weight:600; margin-top:10px;
+}
+.badge-easy { background:#e8f8f0; color:var(--success); }
+.badge-medium { background:#fef9e7; color:#e67e22; }
+.badge-advanced { background:#eaf2f8; color:var(--accent-blue); }
+
+/* ACCORDION */
+.accordion { margin:14px 0; }
+.acc-item { border:1px solid var(--border); border-radius:10px; margin-bottom:8px; overflow:hidden; }
+.acc-header {
+  padding:14px 18px; cursor:pointer; display:flex; justify-content:space-between;
+  align-items:center; background:#fafafa; font-weight:600; font-size:.95em; transition:.2s;
+}
+.acc-header:hover { background:var(--wpp-light); }
+.acc-header .arrow { transition:.3s; font-size:.8em; }
+.acc-item.open .acc-header .arrow { transform:rotate(180deg); }
+.acc-body { padding:0 18px; max-height:0; overflow:hidden; transition: max-height .35s ease, padding .35s ease; }
+.acc-item.open .acc-body { max-height:1200px; padding:14px 18px; }
+
+/* JSON TREE */
+.json-block { background:#1e1e2e; border-radius:10px; padding:18px; margin:14px 0; overflow-x:auto; }
+.json-key { color:#89b4fa; }
+.json-str { color:#a6e3a1; }
+.json-num { color:#fab387; }
+.json-bool { color:#cba6f7; }
+.json-comment { color:#6c7086; font-style:italic; }
+
+/* FOOTER */
+.footer {
+  text-align:center; padding:30px; color:var(--text-sec); font-size:.85em;
+  border-top:1px solid var(--border); margin-top:20px;
+}
+
+/* PROGRESS */
+.progress-bar { background:#e0e0e0; border-radius:20px; height:8px; margin:10px 0; overflow:hidden; }
+.progress-fill { height:100%; border-radius:20px; background:linear-gradient(90deg, var(--wpp-green), var(--wpp-teal)); transition:.4s; }
+
+/* TABS */
+.tabs { display:flex; gap:4px; margin-bottom:0; background:#f5f5f5; border-radius:10px 10px 0 0; padding:6px 6px 0; }
+.tab-btn {
+  padding:10px 20px; border:none; background:transparent; cursor:pointer;
+  font-weight:600; font-size:.9em; color:var(--text-sec); border-radius:8px 8px 0 0; transition:.2s;
+}
+.tab-btn.active { background:var(--card); color:var(--wpp-dark); box-shadow:0 -2px 6px rgba(0,0,0,.05); }
+.tab-content { display:none; padding:20px; border:1px solid var(--border); border-top:none; border-radius:0 0 10px 10px; }
+.tab-content.active { display:block; }
+
+/* CHIPS */
+.chip {
+  display:inline-block; padding:4px 12px; border-radius:20px; font-size:.82em;
+  font-weight:600; margin:3px 2px;
+}
+.chip-green { background:var(--wpp-light); color:var(--wpp-dark); }
+.chip-blue  { background:#eaf2f8; color:var(--accent-blue); }
+.chip-orange{ background:#fef3e2; color:#e67e22; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:#bbb; border-radius:3px; }
+pre::-webkit-scrollbar-thumb { background:#585b70; }
+
+@media(max-width:640px){
+  .hero h1 { font-size:1.8em; }
+  .section-body { padding:20px; }
+  .step { flex-direction:column; gap:10px; }
+  .options { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ HERO ═══════════ -->
+<header class="hero">
+  <h1>📱 Como Integrar ASASYS com WhatsApp</h1>
+  <p>Guia completo passo a passo para sincronizar seus produtos, preços e estoque automaticamente</p>
+  <span class="hero-badge">📖 Versão 1.0 &nbsp;•&nbsp; Atualizado em Abril 2026</span>
+</header>
+
+<!-- ═══════════ TOC ═══════════ -->
+<nav class="toc">
+  <h2>📋 Índice do Guia</h2>
+  <div class="toc-grid">
+    <a href="#sec1" class="toc-item"><span class="toc-num">1</span><span class="toc-label">Exportar Produtos do ASASYS</span></a>
+    <a href="#sec2" class="toc-item"><span class="toc-num">2</span><span class="toc-label">Métodos de Integração</span></a>
+    <a href="#sec3" class="toc-item"><span class="toc-num">3</span><span class="toc-label">Upload do Catálogo</span></a>
+    <a href="#sec4" class="toc-item"><span class="toc-num">4</span><span class="toc-label">Configuração Avançada</span></a>
+    <a href="#sec5" class="toc-item"><span class="toc-num">5</span><span class="toc-label">Solução de Problemas</span></a>
+  </div>
+</nav>
+
+<main class="container">
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SEÇÃO 1 — EXPORTAR PRODUTOS
+     ══════════════════════════════════════════════════════════════════ -->
+<section class="section" id="sec1">
+  <div class="section-header">
+    <span class="icon">📦</span>
+    <h2>Seção 1 — Como Exportar Produtos do ASASYS</h2>
+  </div>
+  <div class="section-body">
+
+    <div class="alert alert-info">
+      <span class="emoji">💡</span>
+      <div>Antes de começar, certifique-se de ter acesso de <strong>administrador</strong> ou <strong>gerente</strong> no sistema ASASYS.</div>
+    </div>
+
+    <!-- Steps -->
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-content">
+        <h3>🔑 Acesse o ASASYS</h3>
+        <p>Faça login no sistema ASASYS com suas credenciais. Navegue até o menu <code class="inline">Produtos</code> → <code class="inline">Gerenciar Catálogo</code>.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-content">
+        <h3>📋 Selecione os Produtos</h3>
+        <p>Marque os produtos que deseja exportar ou clique em <code class="inline">Selecionar Todos</code>. Use os filtros para exportar por categoria, faixa de preço ou status de estoque.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-content">
+        <h3>⬇️ Exportar Dados</h3>
+        <p>Clique em <code class="inline">Exportar</code> → <code class="inline">Exportar para CSV</code> (recomendado) ou <code class="inline">Exportar para Excel (.xlsx)</code>. Selecione os campos conforme a tabela abaixo.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-content">
+        <h3>✅ Verificar Arquivo</h3>
+        <p>Abra o arquivo exportado e confirme que os dados estão corretos. Verifique se não há linhas em branco ou caracteres especiais quebrados (encoding UTF-8).</p>
+      </div>
+    </div>
+
+    <h3 style="margin:24px 0 12px;">📊 Campos Necessários na Exportação</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Campo</th>
+          <th>Obrigatório</th>
+          <th>Exemplo</th>
+          <th>Descrição</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code class="inline">codigo</code></td><td>✅ Sim</td><td>PRD-001</td><td>Código único do produto</td></tr>
+        <tr><td><code class="inline">nome</code></td><td>✅ Sim</td><td>Camiseta Básica P</td><td>Nome do produto</td></tr>
+        <tr><td><code class="inline">descricao</code></td><td>⚠️ Recomendado</td><td>Camiseta 100% algodão</td><td>Descrição detalhada</td></tr>
+        <tr><td><code class="inline">preco</code></td><td>✅ Sim</td><td>49.90</td><td>Preço de venda (decimal com ponto)</td></tr>
+        <tr><td><code class="inline">estoque</code></td><td>✅ Sim</td><td>150</td><td>Quantidade disponível</td></tr>
+        <tr><td><code class="inline">categoria</code></td><td>⚠️ Recomendado</td><td>Vestuário</td><td>Categoria do produto</td></tr>
+        <tr><td><code class="inline">imagem_url</code></td><td>❌ Opcional</td><td>https://api.totallypromotional.com/Data/Media/Catalog/6/800/c7cb6ca7-8d31-40e0-a76a-53116670d073Gildan-Heavy-Cotton-100-Cotton-T-Shirt-Full-Color-TA101CFD-royal-blue.jpg</td><td>URL da imagem do produto</td></tr>
+        <tr><td><code class="inline">ativo</code></td><td>❌ Opcional</td><td>true</td><td>Se o produto está ativo</td></tr>
+      </tbody>
+    </table>
+
+    <h3 style="margin:24px 0 12px;">📄 Exemplo de Arquivo CSV</h3>
+    <div class="code-wrap">
+      <div class="code-header"><span>produtos_asasys.csv</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>codigo,nome,descricao,preco,estoque,categoria,imagem_url,ativo
+PRD-001,Camiseta Básica P,Camiseta 100% algodão tamanho P,49.90,150,Vestuário,,true
+PRD-002,Calça Jeans M,Calça jeans slim fit tamanho M,129.90,80,Vestuário,,true
+PRD-003,Tênis Runner,Tênis esportivo unissex,199.90,45,Calçados,,true
+PRD-004,Mochila Urban,Mochila notebook 15pol impermeável,159.90,30,Acessórios,,true
+PRD-005,Boné Classic,Boné aba reta ajustável,39.90,200,Acessórios,,true</pre>
+    </div>
+
+    <div class="alert alert-warning">
+      <span class="emoji">⚠️</span>
+      <div><strong>Importante:</strong> Use ponto (<code class="inline">.</code>) como separador decimal nos preços (ex: <code class="inline">49.90</code>), não vírgula. O encoding do arquivo deve ser <strong>UTF-8</strong>.</div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SEÇÃO 2 — MÉTODOS DE INTEGRAÇÃO
+     ══════════════════════════════════════════════════════════════════ -->
+<section class="section" id="sec2">
+  <div class="section-header">
+    <span class="icon">🔗</span>
+    <h2>Seção 2 — Métodos de Integração</h2>
+  </div>
+  <div class="section-body">
+
+    <p style="margin-bottom:18px; color:var(--text-sec);">Escolha o método que melhor se adapta à sua necessidade. Clique em cada opção para ver detalhes:</p>
+
+    <div class="options">
+      <!-- Opção A -->
+      <div class="option-card recommended">
+        <h4>🖥️ Opção A: Upload Manual</h4>
+        <p>Faça upload do arquivo CSV/Excel pela interface web do sistema. Ideal para quem atualiza o catálogo eventualmente.</p>
+        <span class="chip badge-easy">Fácil</span>
+        <ul style="margin-top:10px; padding-left:18px; font-size:.9em; color:var(--text-sec);">
+          <li>Acesse <code class="inline">/admin</code> no navegador</li>
+          <li>Vá em "Catálogo" → "Importar"</li>
+          <li>Selecione o arquivo e confirme</li>
+          <li>Aguarde a mensagem de sucesso</li>
+        </ul>
+      </div>
+      <!-- Opção B -->
+      <div class="option-card">
+        <h4>⚡ Opção B: Upload via API</h4>
+        <p>Envie o arquivo programaticamente usando <code class="inline">curl</code> ou qualquer cliente HTTP. Ideal para automação.</p>
+        <span class="chip badge-medium">Intermediário</span>
+        <ul style="margin-top:10px; padding-left:18px; font-size:.9em; color:var(--text-sec);">
+          <li>Use o endpoint <code class="inline">POST /upload-catalogo</code></li>
+          <li>Envie o arquivo como multipart/form-data</li>
+          <li>Receba confirmação em JSON</li>
+          <li>Automatize com scripts ou cron</li>
+        </ul>
+      </div>
+      <!-- Opção C -->
+      <div class="option-card">
+        <h4>🔄 Opção C: Sincronização Automática</h4>
+        <p>Configure uma tarefa agendada que sincroniza automaticamente a cada intervalo definido. <em>(Em desenvolvimento)</em></p>
+        <span class="chip badge-advanced">Avançado · Em breve</span>
+        <ul style="margin-top:10px; padding-left:18px; font-size:.9em; color:var(--text-sec);">
+          <li>Conecta direto ao banco ASASYS</li>
+          <li>Sincroniza a cada 30 min / 1h / 6h</li>
+          <li>Detecta alterações automaticamente</li>
+          <li>Relatórios de sincronização por e-mail</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 style="margin:28px 0 14px;">📊 Comparação dos Métodos</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Critério</th>
+          <th>🖥️ Manual</th>
+          <th>⚡ API</th>
+          <th>🔄 Automático</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Dificuldade</strong></td><td><span class="chip chip-green">Fácil</span></td><td><span class="chip chip-orange">Médio</span></td><td><span class="chip chip-blue">Avançado</span></td></tr>
+        <tr><td><strong>Frequência ideal</strong></td><td>Semanal / Mensal</td><td>Diário</td><td>Tempo real</td></tr>
+        <tr><td><strong>Conhecimento técnico</strong></td><td>Nenhum</td><td>Básico (curl/API)</td><td>Intermediário</td></tr>
+        <tr><td><strong>Escalabilidade</strong></td><td>Até 500 produtos</td><td>Até 10.000 produtos</td><td>Ilimitado</td></tr>
+        <tr><td><strong>Risco de erro humano</strong></td><td>Médio</td><td>Baixo</td><td>Muito baixo</td></tr>
+        <tr><td><strong>Disponibilidade</strong></td><td>✅ Disponível</td><td>✅ Disponível</td><td>🔜 Em breve</td></tr>
+      </tbody>
+    </table>
+
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SEÇÃO 3 — UPLOAD DO CATÁLOGO
+     ══════════════════════════════════════════════════════════════════ -->
+<section class="section" id="sec3">
+  <div class="section-header">
+    <span class="icon">🚀</span>
+    <h2>Seção 3 — Como Fazer Upload do Catálogo</h2>
+  </div>
+  <div class="section-body">
+
+    <!-- TABS -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="openTab(event,'tab-curl')">cURL</button>
+      <button class="tab-btn" onclick="openTab(event,'tab-python')">Python</button>
+      <button class="tab-btn" onclick="openTab(event,'tab-web')">Interface Web</button>
+    </div>
+
+    <!-- cURL -->
+    <div class="tab-content active" id="tab-curl">
+      <h4 style="margin-bottom:10px;">📡 Upload via cURL (Terminal / CMD)</h4>
+
+      <p style="font-size:.93em; color:var(--text-sec); margin-bottom:14px;">
+        O endpoint <code class="inline">POST /upload-catalogo</code> aceita arquivos CSV ou Excel (.xlsx). Substitua <code class="inline">SEU_SERVIDOR</code> pelo endereço real.
+      </p>
+
+      <h4>1. Upload básico de arquivo CSV:</h4>
+      <div class="code-wrap">
+        <div class="code-header"><span>bash</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>curl -X POST http://SEU_SERVIDOR:5000/upload-catalogo \
+  -F "arquivo=@produtos_asasys.csv" \
+  -F "formato=csv" \
+  -F "separador=," \
+  -H "Authorization: Bearer SEU_TOKEN_AQUI"</pre>
+      </div>
+
+      <h4>2. Upload de arquivo Excel:</h4>
+      <div class="code-wrap">
+        <div class="code-header"><span>bash</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>curl -X POST http://SEU_SERVIDOR:5000/upload-catalogo \
+  -F "arquivo=@produtos_asasys.xlsx" \
+  -F "formato=xlsx" \
+  -F "planilha=Produtos" \
+  -H "Authorization: Bearer SEU_TOKEN_AQUI"</pre>
+      </div>
+
+      <h4>3. Upload com mapeamento de colunas personalizado:</h4>
+      <div class="code-wrap">
+        <div class="code-header"><span>bash</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>curl -X POST http://SEU_SERVIDOR:5000/upload-catalogo \
+  -F "arquivo=@produtos_asasys.csv" \
+  -F "formato=csv" \
+  -F "mapeamento={\"cod_produto\":\"codigo\",\"nm_produto\":\"nome\",\"vlr_venda\":\"preco\",\"qtd_estoque\":\"estoque\"}" \
+  -H "Authorization: Bearer SEU_TOKEN_AQUI"</pre>
+      </div>
+
+      <h4>4. Resposta de sucesso esperada:</h4>
+      <div class="code-wrap">
+        <div class="code-header"><span>JSON — Resposta 200 OK</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>{
+  "status": "sucesso",
+  "mensagem": "Catálogo atualizado com sucesso",
+  "resumo": {
+    "total_processados": 247,
+    "novos": 12,
+    "atualizados": 230,
+    "erros": 5,
+    "ignorados": 0
+  },
+  "erros_detalhes": [
+    {"linha": 45, "campo": "preco", "erro": "Valor inválido: 'abc'"},
+    {"linha": 102, "campo": "codigo", "erro": "Código duplicado: PRD-051"}
+  ],
+  "backup_id": "bkp_20260427_143022",
+  "timestamp": "2026-04-27T14:30:22Z"
+}</pre>
+      </div>
+    </div>
+
+    <!-- Python -->
+    <div class="tab-content" id="tab-python">
+      <h4 style="margin-bottom:10px;">🐍 Upload via Python (requests)</h4>
+      <div class="code-wrap">
+        <div class="code-header"><span>upload_catalogo.py</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>import requests, json, sys
+
+API_URL  = "http://SEU_SERVIDOR:5000/upload-catalogo"
+TOKEN    = "SEU_TOKEN_AQUI"
+ARQUIVO  = "produtos_asasys.csv"
+
+headers = {"Authorization": f"Bearer {TOKEN}"}
+files   = {"arquivo": open(ARQUIVO, "rb")}
+data    = {"formato": "csv", "separador": ","}
+
+print(f"📤 Enviando {ARQUIVO}...")
+resp = requests.post(API_URL, headers=headers, files=files, data=data)
+
+if resp.status_code == 200:
+    result = resp.json()
+    resumo = result["resumo"]
+    print(f"✅ Sucesso!")
+    print(f"   Total processados : {resumo['total_processados']}")
+    print(f"   Novos             : {resumo['novos']}")
+    print(f"   Atualizados       : {resumo['atualizados']}")
+    print(f"   Erros             : {resumo['erros']}")
+    if resumo["erros"] > 0:
+        print("\n⚠️  Erros encontrados:")
+        for e in result.get("erros_detalhes", []):
+            print(f"   Linha {e['linha']}: {e['erro']}")
+else:
+    print(f"❌ Erro {resp.status_code}: {resp.text}")
+    sys.exit(1)</pre>
+      </div>
+    </div>
+
+    <!-- Interface Web -->
+    <div class="tab-content" id="tab-web">
+      <h4 style="margin-bottom:10px;">🖥️ Upload pela Interface Web</h4>
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <h3>Acesse o Painel Admin</h3>
+          <p>Abra <code class="inline">http://SEU_SERVIDOR:5000/admin</code> no navegador e faça login.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <h3>Navegue até "Catálogo"</h3>
+          <p>No menu lateral, clique em <code class="inline">Catálogo</code> → <code class="inline">Importar Produtos</code>.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <h3>Selecione o Arquivo</h3>
+          <p>Clique em <strong>"Escolher Arquivo"</strong> e selecione o CSV ou Excel exportado do ASASYS.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <h3>Revise e Confirme</h3>
+          <p>O sistema mostrará uma pré-visualização dos dados. Verifique se as colunas foram mapeadas corretamente e clique em <strong>"Importar"</strong>.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Verificar Sincronização -->
+    <h3 style="margin:28px 0 14px;">🔍 Como Verificar se Sincronizou</h3>
+
+    <div class="code-wrap">
+      <div class="code-header"><span>bash — Verificar status da última importação</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>curl -s http://SEU_SERVIDOR:5000/catalogo/status \
+  -H "Authorization: Bearer SEU_TOKEN_AQUI" | python3 -m json.tool</pre>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-header"><span>bash — Buscar produto específico para confirmar</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>curl -s "http://SEU_SERVIDOR:5000/catalogo/produto/PRD-001" \
+  -H "Authorization: Bearer SEU_TOKEN_AQUI" | python3 -m json.tool</pre>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-header"><span>bash — Listar todos os produtos com contagem</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>curl -s "http://SEU_SERVIDOR:5000/catalogo/produtos?limite=5&pagina=1" \
+  -H "Authorization: Bearer SEU_TOKEN_AQUI" | python3 -m json.tool</pre>
+    </div>
+
+    <div class="alert alert-success">
+      <span class="emoji">✅</span>
+      <div><strong>Dica:</strong> Após o upload, envie uma mensagem de teste no WhatsApp perguntando sobre um produto. Se o bot responder com as informações corretas, a sincronização está funcionando!</div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SEÇÃO 4 — CONFIGURAÇÃO AVANÇADA
+     ══════════════════════════════════════════════════════════════════ -->
+<section class="section" id="sec4">
+  <div class="section-header">
+    <span class="icon">⚙️</span>
+    <h2>Seção 4 — Configuração Avançada</h2>
+  </div>
+  <div class="section-body">
+
+    <!-- config_asasys.json -->
+    <h3>📝 Arquivo <code class="inline">config_asasys.json</code></h3>
+    <p style="color:var(--text-sec); margin-bottom:14px;">Este arquivo controla todo o comportamento da integração. Edite-o conforme sua necessidade:</p>
+
+    <div class="code-wrap">
+      <div class="code-header"><span>config_asasys.json</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>{
+  <span class="json-comment">// Configurações gerais da integração</span>
+  <span class="json-key">"versao"</span>: <span class="json-str">"1.0"</span>,
+  <span class="json-key">"ativo"</span>: <span class="json-bool">true</span>,
+
+  <span class="json-comment">// Origem dos dados</span>
+  <span class="json-key">"fonte"</span>: {
+    <span class="json-key">"tipo"</span>: <span class="json-str">"csv"</span>,
+    <span class="json-key">"caminho"</span>: <span class="json-str">"./dados/produtos_asasys.csv"</span>,
+    <span class="json-key">"encoding"</span>: <span class="json-str">"utf-8"</span>,
+    <span class="json-key">"separador"</span>: <span class="json-str">","</span>
+  },
+
+  <span class="json-comment">// Mapeamento de colunas (ASASYS → Sistema)</span>
+  <span class="json-key">"mapeamento_colunas"</span>: {
+    <span class="json-key">"cod_produto"</span>:   <span class="json-str">"codigo"</span>,
+    <span class="json-key">"nm_produto"</span>:    <span class="json-str">"nome"</span>,
+    <span class="json-key">"ds_produto"</span>:    <span class="json-str">"descricao"</span>,
+    <span class="json-key">"vlr_venda"</span>:     <span class="json-str">"preco"</span>,
+    <span class="json-key">"qtd_estoque"</span>:   <span class="json-str">"estoque"</span>,
+    <span class="json-key">"ds_categoria"</span>:  <span class="json-str">"categoria"</span>,
+    <span class="json-key">"url_imagem"</span>:    <span class="json-str">"imagem_url"</span>,
+    <span class="json-key">"fl_ativo"</span>:      <span class="json-str">"ativo"</span>
+  },
+
+  <span class="json-comment">// Regras de categorização automática</span>
+  <span class="json-key">"regras_categoria"</span>: [
+    {
+      <span class="json-key">"condicao"</span>: <span class="json-str">"nome contém 'camiseta' OR nome contém 'calça'"</span>,
+      <span class="json-key">"categoria"</span>: <span class="json-str">"Vestuário"</span>
+    },
+    {
+      <span class="json-key">"condicao"</span>: <span class="json-str">"nome contém 'tênis' OR nome contém 'sapato'"</span>,
+      <span class="json-key">"categoria"</span>: <span class="json-str">"Calçados"</span>
+    },
+    {
+      <span class="json-key">"condicao"</span>: <span class="json-str">"preco > 500"</span>,
+      <span class="json-key">"categoria"</span>: <span class="json-str">"Premium"</span>
+    }
+  ],
+
+  <span class="json-comment">// Backup automático antes de cada importação</span>
+  <span class="json-key">"backup"</span>: {
+    <span class="json-key">"ativo"</span>: <span class="json-bool">true</span>,
+    <span class="json-key">"diretorio"</span>: <span class="json-str">"./backups/"</span>,
+    <span class="json-key">"manter_ultimos"</span>: <span class="json-num">10</span>
+  },
+
+  <span class="json-comment">// Configurações de sincronização agendada (futuro)</span>
+  <span class="json-key">"sync_agendada"</span>: {
+    <span class="json-key">"ativo"</span>: <span class="json-bool">false</span>,
+    <span class="json-key">"intervalo_minutos"</span>: <span class="json-num">60</span>,
+    <span class="json-key">"horario_inicio"</span>: <span class="json-str">"06:00"</span>,
+    <span class="json-key">"horario_fim"</span>: <span class="json-str">"22:00"</span>
+  }
+}</pre>
+    </div>
+
+    <!-- Mapeamento de Colunas -->
+    <h3 style="margin:28px 0 14px;">🗺️ Como Mapear Colunas Personalizadas</h3>
+    <p style="color:var(--text-sec); margin-bottom:14px;">Se as colunas do seu arquivo ASASYS têm nomes diferentes do padrão, configure o mapeamento:</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Coluna no ASASYS</th>
+          <th>→</th>
+          <th>Campo no Sistema</th>
+          <th>Como Configurar</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code class="inline">COD_PRODUTO</code></td><td>→</td><td><code class="inline">codigo</code></td><td><code class="inline">"COD_PRODUTO": "codigo"</code></td></tr>
+        <tr><td><code class="inline">DESCR_ITEM</code></td><td>→</td><td><code class="inline">nome</code></td><td><code class="inline">"DESCR_ITEM": "nome"</code></td></tr>
+        <tr><td><code class="inline">VLR_UNITARIO</code></td><td>→</td><td><code class="inline">preco</code></td><td><code class="inline">"VLR_UNITARIO": "preco"</code></td></tr>
+        <tr><td><code class="inline">QTD_SALDO</code></td><td>→</td><td><code class="inline">estoque</code></td><td><code class="inline">"QTD_SALDO": "estoque"</code></td></tr>
+        <tr><td><code class="inline">GRUPO</code></td><td>→</td><td><code class="inline">categoria</code></td><td><code class="inline">"GRUPO": "categoria"</code></td></tr>
+      </tbody>
+    </table>
+
+    <div class="alert alert-info">
+      <span class="emoji">💡</span>
+      <div>O mapeamento é <strong>case-insensitive</strong>. Tanto <code class="inline">COD_PRODUTO</code> quanto <code class="inline">cod_produto</code> funcionam.</div>
+    </div>
+
+    <!-- Regras de Categorização -->
+    <h3 style="margin:28px 0 14px;">🏷️ Como Criar Regras de Categorização</h3>
+    <p style="color:var(--text-sec); margin-bottom:14px;">As regras permitem categorizar automaticamente produtos com base em condições:</p>
+
+    <div class="code-wrap">
+      <div class="code-header"><span>Exemplos de regras no config_asasys.json</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>"regras_categoria": [
+  {
+    "condicao": "nome contém 'notebook' OR nome contém 'laptop'",
+    "categoria": "Informática",
+    "prioridade": 1
+  },
+  {
+    "condicao": "preco >= 1000 AND categoria == ''",
+    "categoria": "Premium",
+    "prioridade": 2
+  },
+  {
+    "condicao": "estoque == 0",
+    "categoria": "Indisponível",
+    "tags": ["sem_estoque", "ocultar_catalogo"],
+    "prioridade": 3
+  },
+  {
+    "condicao": "nome contém 'kit' OR nome contém 'combo'",
+    "categoria": "Promoções",
+    "desconto_auto": 10,
+    "prioridade": 4
+  }
+]</pre>
+    </div>
+
+    <h4 style="margin:18px 0 10px;">Operadores Disponíveis:</h4>
+    <table>
+      <thead><tr><th>Operador</th><th>Descrição</th><th>Exemplo</th></tr></thead>
+      <tbody>
+        <tr><td><code class="inline">contém</code></td><td>Texto contém substring</td><td><code class="inline">nome contém 'sapato'</code></td></tr>
+        <tr><td><code class="inline">==</code></td><td>Igual a</td><td><code class="inline">categoria == 'Vestuário'</code></td></tr>
+        <tr><td><code class="inline">!=</code></td><td>Diferente de</td><td><code class="inline">ativo != false</code></td></tr>
+        <tr><td><code class="inline">&gt; &gt;= &lt; &lt;=</code></td><td>Comparação numérica</td><td><code class="inline">preco >= 100</code></td></tr>
+        <tr><td><code class="inline">AND</code></td><td>Todas as condições verdadeiras</td><td><code class="inline">preco > 50 AND estoque > 0</code></td></tr>
+        <tr><td><code class="inline">OR</code></td><td>Pelo menos uma condição verdadeira</td><td><code class="inline">nome contém 'A' OR nome contém 'B'</code></td></tr>
+      </tbody>
+    </table>
+
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     SEÇÃO 5 — SOLUÇÃO DE PROBLEMAS
+     ══════════════════════════════════════════════════════════════════ -->
+<section class="section" id="sec5">
+  <div class="section-header">
+    <span class="icon">🔧</span>
+    <h2>Seção 5 — Solução de Problemas</h2>
+  </div>
+  <div class="section-body">
+
+    <h3 style="margin-bottom:14px;">❌ Erros Comuns e Soluções</h3>
+
+    <div class="accordion">
+      <!-- Erro 1 -->
+      <div class="acc-item">
+        <div class="acc-header" onclick="toggleAcc(this)">
+          <span>🔴 Erro 400: "Formato de arquivo inválido"</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="acc-body">
+          <p><strong>Causa:</strong> O arquivo enviado não é CSV nem XLSX, ou está corrompido.</p>
+          <p><strong>Solução:</strong></p>
+          <ul style="padding-left:20px; margin:8px 0;">
+            <li>Verifique se a extensão do arquivo é <code class="inline">.csv</code> ou <code class="inline">.xlsx</code></li>
+            <li>Abra o arquivo em um editor de texto e confirme que o conteúdo não está corrompido</li>
+            <li>Re-exporte do ASASYS selecionando o formato correto</li>
+          </ul>
+          <div class="code-wrap">
+            <div class="code-header"><span>Verificar formato no terminal</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre>file produtos_asasys.csv
+# Esperado: "UTF-8 Unicode text" ou "ASCII text"
+
+head -3 produtos_asasys.csv
+# Deve mostrar o cabeçalho e primeiras linhas legíveis</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Erro 2 -->
+      <div class="acc-item">
+        <div class="acc-header" onclick="toggleAcc(this)">
+          <span>🔴 Erro 401: "Token inválido ou expirado"</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="acc-body">
+          <p><strong>Causa:</strong> O token de autenticação está incorreto ou expirou.</p>
+          <p><strong>Solução:</strong></p>
+          <ul style="padding-left:20px; margin:8px 0;">
+            <li>Gere um novo token no painel admin: <code class="inline">/admin</code> → <code class="inline">Configurações</code> → <code class="inline">API Tokens</code></li>
+            <li>Atualize o valor no header <code class="inline">Authorization: Bearer NOVO_TOKEN</code></li>
+            <li>Tokens expiram em 30 dias por padrão</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Erro 3 -->
+      <div class="acc-item">
+        <div class="acc-header" onclick="toggleAcc(this)">
+          <span>🟡 Erro 422: "Colunas obrigatórias ausentes"</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="acc-body">
+          <p><strong>Causa:</strong> O arquivo não possui as colunas obrigatórias (codigo, nome, preco, estoque).</p>
+          <p><strong>Solução:</strong></p>
+          <ul style="padding-left:20px; margin:8px 0;">
+            <li>Verifique os nomes das colunas no cabeçalho do CSV</li>
+            <li>Se os nomes são diferentes, configure o <code class="inline">mapeamento_colunas</code> no <code class="inline">config_asasys.json</code></li>
+            <li>Ou passe o parâmetro <code class="inline">mapeamento</code> no curl (ver Seção 3)</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Erro 4 -->
+      <div class="acc-item">
+        <div class="acc-header" onclick="toggleAcc(this)">
+          <span>🟡 Aviso: "Caracteres especiais incorretos (encoding)"</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="acc-body">
+          <p><strong>Causa:</strong> O arquivo foi salvo com encoding diferente de UTF-8 (comum no Excel do Windows).</p>
+          <p><strong>Solução:</strong></p>
+          <div class="code-wrap">
+            <div class="code-header"><span>Converter encoding para UTF-8</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre># Verificar encoding atual
+file -bi produtos_asasys.csv
+
+# Converter de Latin1/ISO-8859-1 para UTF-8
+iconv -f ISO-8859-1 -t UTF-8 produtos_asasys.csv > produtos_utf8.csv
+
+# Converter de Windows-1252 para UTF-8
+iconv -f WINDOWS-1252 -t UTF-8 produtos_asasys.csv > produtos_utf8.csv</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Erro 5 -->
+      <div class="acc-item">
+        <div class="acc-header" onclick="toggleAcc(this)">
+          <span>🔴 Erro 500: "Erro interno do servidor"</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="acc-body">
+          <p><strong>Causa:</strong> Erro inesperado no processamento. Pode ser arquivo muito grande, memória insuficiente ou bug.</p>
+          <p><strong>Solução:</strong></p>
+          <ul style="padding-left:20px; margin:8px 0;">
+            <li>Verifique os logs do servidor (ver abaixo)</li>
+            <li>Tente com um arquivo menor (primeiras 10 linhas) para isolar o problema</li>
+            <li>Reinicie o serviço se necessário</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Verificar Logs -->
+    <h3 style="margin:28px 0 14px;">📋 Como Verificar Logs</h3>
+
+    <div class="code-wrap">
+      <div class="code-header"><span>bash — Ver logs em tempo real</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre># Ver últimas 50 linhas do log
+tail -50 /home/ubuntu/whatsapp_webhook/logs/app.log
+
+# Acompanhar logs em tempo real
+tail -f /home/ubuntu/whatsapp_webhook/logs/app.log
+
+# Filtrar apenas erros
+grep -i "ERROR\|CRITICAL" /home/ubuntu/whatsapp_webhook/logs/app.log
+
+# Filtrar logs de importação de catálogo
+grep "catalogo\|upload\|import" /home/ubuntu/whatsapp_webhook/logs/app.log
+
+# Logs com data específica
+grep "2026-04-27" /home/ubuntu/whatsapp_webhook/logs/app.log</pre>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-header"><span>bash — Verificar status do serviço</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre># Verificar se o serviço está rodando
+ps aux | grep "whatsapp_webhook"
+
+# Verificar uso de memória e CPU
+top -bn1 | head -20
+
+# Verificar espaço em disco
+df -h /home/ubuntu/whatsapp_webhook/
+
+# Testar se a API responde
+curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/health</pre>
+    </div>
+
+    <!-- Restaurar Backup -->
+    <h3 style="margin:28px 0 14px;">💾 Como Restaurar Backup</h3>
+
+    <div class="alert alert-warning">
+      <span class="emoji">⚠️</span>
+      <div><strong>Atenção:</strong> Restaurar um backup substitui <strong>todo o catálogo atual</strong>. Certifique-se de que deseja realmente restaurar antes de executar.</div>
+    </div>
+
+    <div class="code-wrap">
+      <div class="code-header"><span>bash — Listar e restaurar backups</span><button class="copy-btn" onclick="copyCode(this)">📋 Copiar</button></div>
+<pre># 1. Listar backups disponíveis
+curl -s http://SEU_SERVIDOR:5000/catalogo/backups \
+  -H "Authorization: Bearer SEU_TOKEN_AQUI" | python3 -m json.tool
+
+# 2. Ver detalhes de um backup específico
+curl -s http://SEU_SERVIDOR:5000/catalogo/backups/bkp_20260427_143022 \
+  -H "Authorization: Bearer SEU_TOKEN_AQUI" | python3 -m json.tool
+
+# 3. Restaurar um backup
+curl -X POST http://SEU_SERVIDOR:5000/catalogo/restaurar \
+  -H "Authorization: Bearer SEU_TOKEN_AQUI" \
+  -H "Content-Type: application/json" \
+  -d '{"backup_id": "bkp_20260427_143022"}'
+
+# 4. Confirmar restauração
+curl -s http://SEU_SERVIDOR:5000/catalogo/status \
+  -H "Authorization: Bearer SEU_TOKEN_AQUI" | python3 -m json.tool</pre>
+    </div>
+
+    <div class="alert alert-success">
+      <span class="emoji">💡</span>
+      <div><strong>Dica profissional:</strong> Antes de fazer qualquer importação grande, exporte manualmente um backup: <code class="inline">curl -X POST .../catalogo/backup</code>. Assim você tem um ponto de restauração confiável.</div>
+    </div>
+
+    <!-- Quick Reference -->
+    <h3 style="margin:28px 0 14px;">⚡ Referência Rápida de Comandos</h3>
+    <table>
+      <thead><tr><th>Ação</th><th>Comando / Endpoint</th></tr></thead>
+      <tbody>
+        <tr><td>Upload catálogo</td><td><code class="inline">POST /upload-catalogo</code></td></tr>
+        <tr><td>Status da importação</td><td><code class="inline">GET /catalogo/status</code></td></tr>
+        <tr><td>Buscar produto</td><td><code class="inline">GET /catalogo/produto/{codigo}</code></td></tr>
+        <tr><td>Listar produtos</td><td><code class="inline">GET /catalogo/produtos?limite=N&pagina=P</code></td></tr>
+        <tr><td>Listar backups</td><td><code class="inline">GET /catalogo/backups</code></td></tr>
+        <tr><td>Criar backup manual</td><td><code class="inline">POST /catalogo/backup</code></td></tr>
+        <tr><td>Restaurar backup</td><td><code class="inline">POST /catalogo/restaurar</code></td></tr>
+        <tr><td>Health check</td><td><code class="inline">GET /health</code></td></tr>
+      </tbody>
+    </table>
+
+  </div>
+</section>
+
+</main>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <p>📱 <strong>Guia de Integração ASASYS × WhatsApp</strong> — Versão 1.0</p>
+  <p style="margin-top:4px;">Criado em Abril 2026 &nbsp;•&nbsp; Todos os direitos reservados</p>
+</footer>
+
+<script>
+// ── COPY CODE ──
+function copyCode(btn) {
+  const pre = btn.closest('.code-wrap').querySelector('pre');
+  const text = pre.innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = '✅ Copiado!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '📋 Copiar'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+// ── TABS ──
+function openTab(evt, tabId) {
+  const parent = evt.target.closest('.section-body');
+  parent.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  parent.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  evt.target.classList.add('active');
+}
+
+// ── ACCORDION ──
+function toggleAcc(header) {
+  const item = header.closest('.acc-item');
+  item.classList.toggle('open');
+}
+
+// ── SMOOTH SCROLL ──
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    document.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+</script>
+
+</body>
+</html>
