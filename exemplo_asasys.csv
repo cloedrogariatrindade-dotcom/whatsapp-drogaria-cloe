@@ -1,0 +1,10 @@
+codigo,nome,descricao,preco,categoria,estoque
+MED001,Dipirona 500mg,Analgésico e antitérmico caixa com 10 comprimidos,"R$ 8,90",Medicamentos,45
+MED002,Paracetamol 750mg,Alívio de dores e febre com 20 comprimidos,"12,50",Medicamentos,30
+HIG001,Sabonete Líquido Antisséptico,Limpeza profunda para mãos 250ml,"R$ 14,99",Higiene,18
+HIG002,Creme Dental Menta,Proteção diária contra cáries 90g,"7,49",Higiene,60
+INF001,Fralda Infantil Tamanho M,Pacote com 34 unidades,"56,90",Infantil,22
+SUP001,Vitamina C 1g Efervescente,Tubo com 10 comprimidos efervescentes,"18,90",Vitaminas,35
+SUP002,Ômega 3 1000mg,Cápsulas com EPA e DHA frasco 60 unidades,"39,90",Vitaminas,12
+GER001,Termômetro Digital,Leitura rápida e precisa,"27,50",Acessórios,9
+GER002,Álcool 70% 500ml,Higienização de superfícies e mãos,"6,99",Higiene,75

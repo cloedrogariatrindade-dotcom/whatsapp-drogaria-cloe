@@ -6,13 +6,17 @@ Sistema de automação com regras de horário de atendimento
 """
 
 from flask import Flask, request, jsonify
+from werkzeug.utils import secure_filename
 import requests
 import logging
 from datetime import datetime
 import pytz
 import os
 import json
+import hashlib
 import unicodedata
+
+from importar_asasys import import_asasys_file
 
 # Configuração de logging
 logging.basicConfig(level=logging.INFO)
@@ -35,6 +39,19 @@ SOLICITACOES_FILE = '/tmp/solicitacoes_atendimento.json'
 # Catálogo de produtos
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CATALOGO_FILE = os.path.join(BASE_DIR, 'catalogo_produtos.json')
+CONFIG_ASASYS_FILE = os.path.join(BASE_DIR, 'config_asasys.json')
+UPLOAD_DIR = os.path.join(BASE_DIR, 'uploads_asasys')
+ULTIMO_UPLOAD_ASASYS_FILE = os.path.join(BASE_DIR, 'ultimo_upload_asasys.json')
+RELATORIO_IMPORTACAO_FILE = os.path.join(BASE_DIR, 'relatorio_importacao_asasys.json')
+
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+CATALOGO_ESTADO_CACHE = {
+    'mtime': None,
+    'hash': None,
+    'atualizado_em': None
+}
+
 ESTADO_CLIENTES = {}
 
 # Frase padrão para manter opção de atendimento humano em todas as respostas
@@ -211,6 +228,94 @@ def carregar_catalogo():
     except (json.JSONDecodeError, OSError) as e:
         logger.error(f"❌ Erro ao carregar catálogo: {str(e)}")
         return catalogo_padrao
+
+
+def gerar_hash_arquivo(path_arquivo):
+    """Gera hash SHA256 de um arquivo para detectar mudanças reais de conteúdo."""
+    if not os.path.exists(path_arquivo):
+        return None
+
+    sha = hashlib.sha256()
+    with open(path_arquivo, 'rb') as arquivo:
+        while True:
+            bloco = arquivo.read(8192)
+            if not bloco:
+                break
+            sha.update(bloco)
+    return sha.hexdigest()
+
+
+def catalogo_foi_atualizado():
+    """
+    Detecta se o catálogo foi atualizado desde a última checagem em memória.
+    Retorna dados úteis para monitoramento e auditoria.
+    """
+    if not os.path.exists(CATALOGO_FILE):
+        return {
+            'arquivo_existe': False,
+            'foi_atualizado': False,
+            'atualizado_em': None,
+            'hash_atual': None,
+        }
+
+    mtime_atual = os.path.getmtime(CATALOGO_FILE)
+    hash_atual = gerar_hash_arquivo(CATALOGO_FILE)
+
+    foi_atualizado = (
+        CATALOGO_ESTADO_CACHE['mtime'] is None
+        or CATALOGO_ESTADO_CACHE['mtime'] != mtime_atual
+        or CATALOGO_ESTADO_CACHE['hash'] != hash_atual
+    )
+
+    CATALOGO_ESTADO_CACHE['mtime'] = mtime_atual
+    CATALOGO_ESTADO_CACHE['hash'] = hash_atual
+    if foi_atualizado:
+        CATALOGO_ESTADO_CACHE['atualizado_em'] = datetime.now(TIMEZONE).isoformat()
+
+    return {
+        'arquivo_existe': True,
+        'foi_atualizado': foi_atualizado,
+        'atualizado_em': CATALOGO_ESTADO_CACHE['atualizado_em'],
+        'hash_atual': hash_atual,
+    }
+
+
+def obter_ultimo_arquivo_asasys():
+    """Lê metadado do último arquivo importado para sincronização automática."""
+    if not os.path.exists(ULTIMO_UPLOAD_ASASYS_FILE):
+        return None
+
+    try:
+        with open(ULTIMO_UPLOAD_ASASYS_FILE, 'r', encoding='utf-8') as arquivo:
+            dados = json.load(arquivo)
+            caminho = dados.get('ultimo_arquivo')
+            if caminho and os.path.exists(caminho):
+                return caminho
+    except (json.JSONDecodeError, OSError):
+        return None
+
+    return None
+
+
+def sincronizar_catalogo_asasys(caminho_arquivo, mapeamento_manual=None):
+    """Executa importação ASASYS e retorna relatório padronizado."""
+    relatorio = import_asasys_file(
+        input_file=caminho_arquivo,
+        output_catalog=CATALOGO_FILE,
+        config_path=CONFIG_ASASYS_FILE,
+        manual_mapping=mapeamento_manual,
+        report_path=RELATORIO_IMPORTACAO_FILE,
+        interactive_mapping=False,
+    )
+
+    estado_catalogo = catalogo_foi_atualizado()
+
+    return {
+        'status': 'ok',
+        'mensagem': 'Catálogo sincronizado com sucesso.',
+        'relatorio_importacao': relatorio,
+        'estado_catalogo': estado_catalogo,
+    }
 
 
 def formatar_preco(preco):
@@ -755,6 +860,82 @@ def test_deteccao_humano():
     }), 200
 
 
+@app.route('/upload-catalogo', methods=['POST'])
+def upload_catalogo_asasys():
+    """
+    Faz upload de CSV/XLS/XLSX exportado do ASASYS e sincroniza o catálogo.
+    Campo esperado (multipart/form-data): arquivo
+    """
+    try:
+        arquivo = request.files.get('arquivo')
+        if not arquivo or not arquivo.filename:
+            return jsonify({'status': 'error', 'message': "Envie o arquivo no campo 'arquivo'."}), 400
+
+        nome_seguro = secure_filename(arquivo.filename)
+        ext = os.path.splitext(nome_seguro)[1].lower()
+        if ext not in {'.csv', '.xlsx', '.xls'}:
+            return jsonify({'status': 'error', 'message': 'Formato inválido. Use CSV, XLSX ou XLS.'}), 400
+
+        timestamp = datetime.now(TIMEZONE).strftime('%Y%m%d_%H%M%S')
+        caminho_arquivo = os.path.join(UPLOAD_DIR, f"{timestamp}_{nome_seguro}")
+        arquivo.save(caminho_arquivo)
+
+        mapeamento_manual = {}
+        raw_mapping = request.form.get('mapeamento')
+        if raw_mapping:
+            try:
+                mapeamento_manual = json.loads(raw_mapping)
+                if not isinstance(mapeamento_manual, dict):
+                    return jsonify({'status': 'error', 'message': "'mapeamento' deve ser um JSON objeto."}), 400
+            except json.JSONDecodeError:
+                return jsonify({'status': 'error', 'message': "JSON inválido em 'mapeamento'."}), 400
+
+        resultado = sincronizar_catalogo_asasys(caminho_arquivo, mapeamento_manual=mapeamento_manual)
+        resultado['arquivo_recebido'] = {
+            'nome_original': arquivo.filename,
+            'nome_salvo': os.path.basename(caminho_arquivo),
+            'caminho': caminho_arquivo,
+        }
+
+        return jsonify(resultado), 200
+
+    except Exception as e:
+        logger.error(f"❌ Erro no upload de catálogo ASASYS: {str(e)}")
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+
+@app.route('/sincronizar-asasys', methods=['GET'])
+def sincronizar_asasys():
+    """
+    Sincroniza o catálogo com base no último arquivo enviado
+    ou em um caminho informado via querystring (?arquivo=/caminho/arquivo.csv).
+    """
+    try:
+        arquivo_param = request.args.get('arquivo', '').strip()
+        caminho_arquivo = arquivo_param or obter_ultimo_arquivo_asasys()
+
+        if not caminho_arquivo:
+            return jsonify({
+                'status': 'error',
+                'message': 'Nenhum arquivo disponível para sincronização. Faça upload em /upload-catalogo.',
+            }), 400
+
+        if not os.path.exists(caminho_arquivo):
+            return jsonify({
+                'status': 'error',
+                'message': f'Arquivo não encontrado para sincronização: {caminho_arquivo}',
+            }), 404
+
+        resultado = sincronizar_catalogo_asasys(caminho_arquivo)
+        resultado['arquivo_sincronizado'] = caminho_arquivo
+
+        return jsonify(resultado), 200
+
+    except Exception as e:
+        logger.error(f"❌ Erro na sincronização ASASYS: {str(e)}")
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+
 @app.route('/catalogo', methods=['GET'])
 def visualizar_catalogo():
     """Exibe o catálogo no navegador em formato JSON e texto."""
@@ -767,7 +948,8 @@ def visualizar_catalogo():
         return jsonify({
             'busca': busca,
             'total_encontrado': len(resultados),
-            'resultados': resultados
+            'resultados': resultados,
+            'estado_catalogo': catalogo_foi_atualizado()
         }), 200
 
     texto = formatar_catalogo_texto(catalogo, categoria=categoria if categoria else None)
@@ -777,7 +959,8 @@ def visualizar_catalogo():
         'total_categorias': len(catalogo.get('categorias', [])),
         'total_produtos': len(catalogo.get('produtos', [])),
         'texto_formatado': texto,
-        'catalogo': catalogo
+        'catalogo': catalogo,
+        'estado_catalogo': catalogo_foi_atualizado()
     }), 200
 
 

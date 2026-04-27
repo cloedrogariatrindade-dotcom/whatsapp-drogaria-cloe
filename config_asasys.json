@@ -1,0 +1,45 @@
+{
+  "column_mapping": {
+    "codigo": "codigo",
+    "nome": "nome",
+    "descricao": "descricao",
+    "preco": "preco",
+    "categoria": "categoria",
+    "estoque": "estoque",
+    "imagem_url": null
+  },
+  "categorization_rules": {
+    "medicamentos": {
+      "nome": "Medicamentos",
+      "descricao": "Remédios e tratamentos em geral",
+      "keywords": ["dipirona", "paracetamol", "ibuprofeno", "amoxicilina", "mg", "xarope"]
+    },
+    "higiene": {
+      "nome": "Higiene",
+      "descricao": "Produtos de higiene pessoal",
+      "keywords": ["sabonete", "shampoo", "creme dental", "escova", "alcool", "álcool", "antisséptico", "antisseptico"]
+    },
+    "infantil": {
+      "nome": "Infantil",
+      "descricao": "Itens para bebês e crianças",
+      "keywords": ["fralda", "bebê", "bebe", "mamadeira", "infantil", "lenço"]
+    },
+    "vitaminas": {
+      "nome": "Vitaminas e Suplementos",
+      "descricao": "Vitaminas e complementos nutricionais",
+      "keywords": ["vitamina", "suplemento", "omega", "ômega", "colágeno", "colageno", "zinco"]
+    },
+    "geral": {
+      "nome": "Geral",
+      "descricao": "Produtos sem categoria específica",
+      "keywords": []
+    }
+  },
+  "filters": {
+    "only_in_stock": true,
+    "min_stock": 1
+  },
+  "defaults": {
+    "currency": "BRL"
+  }
+}
