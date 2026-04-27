@@ -861,6 +861,7 @@ def processar_fluxo_fora_horario(numero_cliente, mensagem, nome_cliente=None):
 
 
 # ==================== WEBHOOK VERIFICATION ====================
+@app.route('/webhook', methods=['GET'])
 @app.route('/webhook/whatsapp', methods=['GET'])
 def webhook_verify():
     """
@@ -880,6 +881,7 @@ def webhook_verify():
 
 
 # ==================== RECEBER MENSAGENS ====================
+@app.route('/webhook', methods=['POST'])
 @app.route('/webhook/whatsapp', methods=['POST'])
 def webhook_receive():
     """
