@@ -34,6 +34,27 @@ PHONE_NUMBER_ID = "1117476428115889"  # ID do número que apareceu na tela
 # Fuso horário
 TIMEZONE = pytz.timezone('America/Sao_Paulo')
 
+# ==================== DASHBOARD SYNC ====================
+DASHBOARD_URL = os.environ.get('DASHBOARD_URL', 'https://dashboard-drogaria-c-t57yjb.abacusai.app')
+SYNC_TOKEN = os.environ.get('SYNC_TOKEN', 'drogaria-cloe-sync-2024')
+
+def sincronizar_dashboard(tipo, dados):
+    """Envia dados para o dashboard Next.js"""
+    try:
+        url = f"{DASHBOARD_URL}/api/webhook-sync"
+        headers = {
+            "Authorization": f"Bearer {SYNC_TOKEN}",
+            "Content-Type": "application/json"
+        }
+        payload = {"type": tipo, "data": dados}
+        resp = requests.post(url, json=payload, headers=headers, timeout=5)
+        if resp.status_code == 200:
+            logger.info(f"✅ Dashboard sincronizado: {tipo}")
+        else:
+            logger.warning(f"⚠️ Dashboard sync falhou: {resp.status_code} - {resp.text}")
+    except Exception as e:
+        logger.warning(f"⚠️ Erro ao sincronizar dashboard: {e}")
+
 # Arquivo para registrar solicitações de atendimento humano
 SOLICITACOES_FILE = '/tmp/solicitacoes_atendimento.json'
 
@@ -917,13 +938,30 @@ def webhook_receive():
                         text_received = message['text']['body']
                         logger.info(f"💬 Mensagem de {from_number}: {text_received}")
 
+                        em_horario = esta_em_horario_atendimento()
+
+                        # 📊 Sincronizar mensagem recebida com o Dashboard
+                        sincronizar_dashboard('message', {
+                            'clientName': nome_cliente or from_number,
+                            'phone': from_number,
+                            'message': text_received,
+                            'status': 'recebida',
+                            'withinHours': em_horario
+                        })
+
                         # NOVA PRIORIDADE: horário primeiro
-                        if not esta_em_horario_atendimento():
+                        if not em_horario:
                             resposta = processar_fluxo_fora_horario(
                                 numero_cliente=from_number,
                                 mensagem=text_received,
                                 nome_cliente=nome_cliente
                             )
+                            # 📊 Sincronizar pedido fora de horário
+                            sincronizar_dashboard('order', {
+                                'clientName': nome_cliente or from_number,
+                                'phone': from_number,
+                                'message': text_received
+                            })
                         else:
                             # DENTRO DO HORÁRIO: decidir entre atendente humano ou chatbot padrão
                             if detectar_solicitacao_humano(text_received):
@@ -932,15 +970,26 @@ def webhook_receive():
                                 resposta = processar_mensagem_atendimento(text_received, from_number)
 
                         # Enviar resposta (texto e, quando aplicável, imagens de promoção)
+                        texto_resposta_enviada = ''
                         if isinstance(resposta, dict):
                             texto_resposta = resposta.get('texto')
                             if texto_resposta:
                                 enviar_mensagem(from_number, texto_resposta)
+                                texto_resposta_enviada = texto_resposta
 
                             for promocao in resposta.get('promocoes', []):
                                 enviar_imagem_promocao(from_number, promocao)
                         elif isinstance(resposta, str) and resposta.strip():
                             enviar_mensagem(from_number, resposta)
+                            texto_resposta_enviada = resposta
+
+                        # 📊 Sincronizar resposta enviada com o Dashboard
+                        if texto_resposta_enviada:
+                            sincronizar_dashboard('response', {
+                                'phone': from_number,
+                                'message': texto_resposta_enviada,
+                                'withinHours': em_horario
+                            })
 
                     # Marcar mensagem como lida
                     marcar_como_lida(message_id)
