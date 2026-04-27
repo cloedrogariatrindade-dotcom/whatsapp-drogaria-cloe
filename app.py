@@ -12,6 +12,7 @@ from datetime import datetime
 import pytz
 import os
 import json
+import unicodedata
 
 # Configuração de logging
 logging.basicConfig(level=logging.INFO)
@@ -30,6 +31,11 @@ TIMEZONE = pytz.timezone('America/Sao_Paulo')
 
 # Arquivo para registrar solicitações de atendimento humano
 SOLICITACOES_FILE = '/tmp/solicitacoes_atendimento.json'
+
+# Catálogo de produtos
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CATALOGO_FILE = os.path.join(BASE_DIR, 'catalogo_produtos.json')
+ESTADO_CLIENTES = {}
 
 # Frase padrão para manter opção de atendimento humano em todas as respostas
 OPCAO_ATENDENTE = "\n\nDigite 3 para falar com atendente"
@@ -173,6 +179,242 @@ def processar_solicitacao_atendimento_humano(numero_cliente, mensagem):
     )
 
 
+# ==================== CATÁLOGO DE PRODUTOS ====================
+def normalizar_texto(texto):
+    """Normaliza texto para facilitar comparações."""
+    if not texto:
+        return ''
+
+    texto = unicodedata.normalize('NFKD', texto)
+    texto = ''.join(char for char in texto if not unicodedata.combining(char))
+    return ' '.join(texto.lower().strip().split())
+
+
+def carregar_catalogo():
+    """Lê o catálogo de produtos do arquivo JSON."""
+    catalogo_padrao = {'categorias': [], 'produtos': [], 'moeda': 'BRL'}
+
+    if not os.path.exists(CATALOGO_FILE):
+        logger.warning(f"⚠️ Catálogo não encontrado em {CATALOGO_FILE}")
+        return catalogo_padrao
+
+    try:
+        with open(CATALOGO_FILE, 'r', encoding='utf-8') as arquivo:
+            catalogo = json.load(arquivo)
+
+        if not isinstance(catalogo.get('categorias'), list):
+            catalogo['categorias'] = []
+        if not isinstance(catalogo.get('produtos'), list):
+            catalogo['produtos'] = []
+
+        return catalogo
+    except (json.JSONDecodeError, OSError) as e:
+        logger.error(f"❌ Erro ao carregar catálogo: {str(e)}")
+        return catalogo_padrao
+
+
+def formatar_preco(preco):
+    """Formata valor numérico para padrão brasileiro."""
+    try:
+        preco_float = float(preco)
+        return f"R$ {preco_float:.2f}".replace('.', ',')
+    except (TypeError, ValueError):
+        return str(preco)
+
+
+def resolver_categoria_por_escolha(escolha, catalogo):
+    """Resolve categoria com base em número, id ou nome informado pelo cliente."""
+    categorias = catalogo.get('categorias', [])
+    escolha_normalizada = normalizar_texto(escolha)
+
+    if not escolha_normalizada:
+        return None
+
+    if escolha_normalizada.isdigit():
+        indice = int(escolha_normalizada) - 1
+        if 0 <= indice < len(categorias):
+            return categorias[indice]
+
+    for categoria in categorias:
+        categoria_id = normalizar_texto(categoria.get('id', ''))
+        categoria_nome = normalizar_texto(categoria.get('nome', ''))
+
+        if escolha_normalizada in {categoria_id, categoria_nome}:
+            return categoria
+
+    return None
+
+
+def montar_menu_categorias(catalogo):
+    """Monta texto com menu de categorias do catálogo."""
+    categorias = catalogo.get('categorias', [])
+
+    if not categorias:
+        return "No momento, nosso catálogo está em atualização."
+
+    linhas = [
+        "🛍️ *Catálogo de Produtos - Drogaria Cloe*",
+        "",
+        "Escolha uma categoria:"
+    ]
+
+    for indice, categoria in enumerate(categorias, start=1):
+        nome = categoria.get('nome', categoria.get('id', 'Categoria'))
+        descricao = categoria.get('descricao', '').strip()
+        linha = f"{indice}️⃣ {nome}"
+        if descricao:
+            linha += f" — {descricao}"
+        linhas.append(linha)
+
+    linhas.extend([
+        "",
+        "Digite o número ou o nome da categoria.",
+        "Se preferir, digite *catalogo completo* para ver tudo."
+    ])
+
+    return '\n'.join(linhas)
+
+
+def formatar_catalogo_texto(catalogo, categoria=None):
+    """Formata o catálogo completo ou de uma categoria para mensagem de texto."""
+    categorias = catalogo.get('categorias', [])
+    produtos = catalogo.get('produtos', [])
+
+    if not produtos:
+        return "No momento, não há produtos cadastrados no catálogo."
+
+    categorias_por_id = {cat.get('id'): cat for cat in categorias}
+
+    if categoria:
+        categoria_obj = resolver_categoria_por_escolha(categoria, catalogo)
+        if not categoria_obj:
+            return (
+                "Não encontrei essa categoria no catálogo.\n"
+                "Digite *catálogo* para ver as opções disponíveis."
+            )
+
+        categoria_id = categoria_obj.get('id')
+        nome_categoria = categoria_obj.get('nome', categoria_id)
+        produtos_categoria = [p for p in produtos if p.get('categoria') == categoria_id]
+
+        if not produtos_categoria:
+            return f"Ainda não temos produtos cadastrados em *{nome_categoria}*."
+
+        linhas = [f"🧾 *{nome_categoria}*", ""]
+        for produto in produtos_categoria:
+            nome = produto.get('nome', 'Produto sem nome')
+            descricao = produto.get('descricao', 'Sem descrição')
+            preco = formatar_preco(produto.get('preco', '0'))
+            linhas.append(f"• *{nome}*")
+            linhas.append(f"  {descricao}")
+            linhas.append(f"  💰 {preco}")
+            if produto.get('imagem_url'):
+                linhas.append(f"  🖼️ {produto['imagem_url']}")
+            linhas.append("")
+
+        return '\n'.join(linhas).strip()
+
+    linhas = ["🛍️ *Catálogo Completo - Drogaria Cloe*", ""]
+
+    for categoria_obj in categorias:
+        categoria_id = categoria_obj.get('id')
+        nome_categoria = categoria_obj.get('nome', categoria_id)
+        produtos_categoria = [p for p in produtos if p.get('categoria') == categoria_id]
+
+        if not produtos_categoria:
+            continue
+
+        linhas.append(f"*{nome_categoria}*")
+        for produto in produtos_categoria:
+            nome = produto.get('nome', 'Produto sem nome')
+            preco = formatar_preco(produto.get('preco', '0'))
+            linhas.append(f"- {nome} — {preco}")
+        linhas.append("")
+
+    # Produtos sem categoria conhecida
+    categorias_validas = set(categorias_por_id.keys())
+    produtos_sem_categoria = [p for p in produtos if p.get('categoria') not in categorias_validas]
+    if produtos_sem_categoria:
+        linhas.append("*Outros*")
+        for produto in produtos_sem_categoria:
+            nome = produto.get('nome', 'Produto sem nome')
+            preco = formatar_preco(produto.get('preco', '0'))
+            linhas.append(f"- {nome} — {preco}")
+
+    return '\n'.join(linhas).strip()
+
+
+def enviar_catalogo_completo(para_numero):
+    """Envia o catálogo completo para o cliente."""
+    catalogo = carregar_catalogo()
+    texto = formatar_catalogo_texto(catalogo)
+    return enviar_mensagem(para_numero, texto)
+
+
+def enviar_produtos_categoria(para_numero, categoria):
+    """Envia apenas os produtos de uma categoria específica."""
+    catalogo = carregar_catalogo()
+    texto = formatar_catalogo_texto(catalogo, categoria=categoria)
+    return enviar_mensagem(para_numero, texto)
+
+
+def buscar_produto(nome_produto, catalogo=None):
+    """Busca produto por nome (busca parcial e sem acentos)."""
+    if catalogo is None:
+        catalogo = carregar_catalogo()
+
+    termo = normalizar_texto(nome_produto)
+    if not termo:
+        return []
+
+    resultados = []
+    for produto in catalogo.get('produtos', []):
+        nome = normalizar_texto(produto.get('nome', ''))
+        descricao = normalizar_texto(produto.get('descricao', ''))
+
+        if termo in nome or termo in descricao:
+            resultados.append(produto)
+
+    return resultados
+
+
+def enviar_imagem(para_numero, imagem_url, legenda=None):
+    """Envia imagem via WhatsApp Cloud API (uso futuro no catálogo)."""
+    if not imagem_url:
+        logger.warning("⚠️ enviar_imagem chamado sem URL de imagem")
+        return None
+
+    url = f"https://graph.facebook.com/v21.0/{PHONE_NUMBER_ID}/messages"
+
+    headers = {
+        "Authorization": f"Bearer {WHATSAPP_TOKEN}",
+        "Content-Type": "application/json"
+    }
+
+    payload = {
+        "messaging_product": "whatsapp",
+        "to": para_numero,
+        "type": "image",
+        "image": {
+            "link": imagem_url
+        }
+    }
+
+    if legenda:
+        payload['image']['caption'] = legenda
+
+    try:
+        response = requests.post(url, json=payload, headers=headers)
+        if response.status_code == 200:
+            logger.info(f"✅ Imagem enviada para {para_numero}")
+        else:
+            logger.error(f"❌ Erro ao enviar imagem: {response.text}")
+        return response
+    except Exception as e:
+        logger.error(f"❌ Exceção ao enviar imagem: {str(e)}")
+        return None
+
+
 # ==================== WEBHOOK VERIFICATION ====================
 @app.route('/webhook/whatsapp', methods=['GET'])
 def webhook_verify():
@@ -256,31 +498,111 @@ def processar_mensagem_atendimento(mensagem, numero_cliente):
     """
     Processa a mensagem dentro do horário de atendimento.
 
-    CUSTOMIZE AQUI: Adicione sua lógica de chatbot/respostas automáticas
+    Mantém compatibilidade com o fluxo atual e adiciona navegação
+    de catálogo por categorias.
     """
-    mensagem_lower = mensagem.lower().strip()
+    mensagem_original = (mensagem or '').strip()
+    mensagem_normalizada = normalizar_texto(mensagem_original)
+    catalogo = carregar_catalogo()
 
-    # Exemplos de respostas automáticas
-    if any(palavra in mensagem_lower for palavra in ['oi', 'olá', 'ola', 'bom dia', 'boa tarde', 'boa noite']):
+    # Fluxo de continuidade: cliente escolhe categoria após abrir o catálogo
+    if ESTADO_CLIENTES.get(numero_cliente) == 'aguardando_categoria_catalogo':
+        if mensagem_normalizada in {'cancelar', 'menu', 'voltar'}:
+            ESTADO_CLIENTES.pop(numero_cliente, None)
+            return (
+                "Tudo bem! Voltei ao menu principal.\n\n"
+                "1️⃣ Consultar medicamentos\n"
+                "2️⃣ Fazer pedido\n"
+                "3️⃣ Falar com atendente\n"
+                "4️⃣ Horário e endereço\n"
+                "5️⃣ Ver catálogo de produtos"
+                f"{OPCAO_ATENDENTE}"
+            )
+
+        if mensagem_normalizada in {'catalogo completo', 'catalogo', 'catálogo completo'}:
+            ESTADO_CLIENTES.pop(numero_cliente, None)
+            enviar_catalogo_completo(numero_cliente)
+            return (
+                "Pronto! Enviei o catálogo completo para você.\n"
+                "Se quiser, também posso filtrar por categoria."
+                f"{OPCAO_ATENDENTE}"
+            )
+
+        categoria_escolhida = resolver_categoria_por_escolha(mensagem_original, catalogo)
+        if categoria_escolhida:
+            ESTADO_CLIENTES.pop(numero_cliente, None)
+            enviar_produtos_categoria(numero_cliente, categoria_escolhida.get('id'))
+            return (
+                f"Perfeito! Acabei de enviar os produtos de *{categoria_escolhida.get('nome', 'categoria')}*.\n"
+                "Se quiser outra categoria, digite *catálogo*."
+                f"{OPCAO_ATENDENTE}"
+            )
+
+        return (
+            "Não consegui identificar a categoria informada.\n\n"
+            f"{montar_menu_categorias(catalogo)}"
+            f"{OPCAO_ATENDENTE}"
+        )
+
+    # Atalhos para catálogo
+    if mensagem_normalizada in {'5', '5️⃣'} or any(
+        termo in mensagem_normalizada
+        for termo in ['catalogo', 'catálogo', 'produtos', 'precos', 'preços', 'preco', 'preço', 'valores']
+    ):
+        if 'completo' in mensagem_normalizada:
+            enviar_catalogo_completo(numero_cliente)
+            return (
+                "Catálogo completo enviado ✅\n"
+                "Para ver por categoria, digite *catálogo* novamente."
+                f"{OPCAO_ATENDENTE}"
+            )
+
+        ESTADO_CLIENTES[numero_cliente] = 'aguardando_categoria_catalogo'
+        return f"{montar_menu_categorias(catalogo)}{OPCAO_ATENDENTE}"
+
+    # Busca direta de produto
+    if mensagem_normalizada.startswith('buscar '):
+        termo_busca = mensagem_original[7:].strip()
+        resultados = buscar_produto(termo_busca, catalogo)
+
+        if not resultados:
+            return (
+                f"Não encontrei produtos para *{termo_busca}*.\n"
+                "Digite *catálogo* para ver as categorias disponíveis."
+                f"{OPCAO_ATENDENTE}"
+            )
+
+        linhas = [f"🔎 Resultados para *{termo_busca}*:", ""]
+        for produto in resultados[:8]:
+            linhas.append(f"• *{produto.get('nome', 'Produto')}* — {formatar_preco(produto.get('preco'))}")
+        linhas.append("")
+        linhas.append("Se quiser, digite *catálogo* para navegar por categoria.")
+        linhas.append(OPCAO_ATENDENTE.strip())
+        return '\n'.join(linhas)
+
+    # Exemplos de respostas automáticas existentes
+    if any(palavra in mensagem_normalizada for palavra in ['oi', 'ola', 'bom dia', 'boa tarde', 'boa noite']):
         return (
             "Olá! Bem-vindo à Drogaria Cloe! 😊\n\n"
             "Como posso te ajudar hoje?\n\n"
             "1️⃣ Consultar medicamentos\n"
             "2️⃣ Fazer pedido\n"
             "3️⃣ Falar com atendente\n"
-            "4️⃣ Horário e endereço"
+            "4️⃣ Horário e endereço\n"
+            "5️⃣ Ver catálogo de produtos"
             f"{OPCAO_ATENDENTE}"
         )
 
-    elif '1' in mensagem_lower or 'medicamento' in mensagem_lower:
+    elif mensagem_normalizada in {'1', '1️⃣'} or 'medicamento' in mensagem_normalizada:
         return (
             "Para consultar medicamentos, me informe:\n"
             "• Nome do medicamento\n"
-            "• Ou envie a foto da receita 📸"
+            "• Ou envie a foto da receita 📸\n"
+            "• Para preços e itens, digite *catálogo*"
             f"{OPCAO_ATENDENTE}"
         )
 
-    elif '2' in mensagem_lower or 'pedido' in mensagem_lower:
+    elif mensagem_normalizada in {'2', '2️⃣'} or 'pedido' in mensagem_normalizada:
         return (
             "Para fazer um pedido:\n"
             "• Me envie a lista de medicamentos\n"
@@ -289,14 +611,14 @@ def processar_mensagem_atendimento(mensagem, numero_cliente):
             f"{OPCAO_ATENDENTE}"
         )
 
-    elif '3' in mensagem_lower or 'atendente' in mensagem_lower:
+    elif mensagem_normalizada in {'3', '3️⃣'} or 'atendente' in mensagem_normalizada:
         return (
             "Você será atendido por um de nossos farmacêuticos em breve. ⏳\n"
             "Por favor, aguarde um momento..."
             f"{OPCAO_ATENDENTE}"
         )
 
-    elif '4' in mensagem_lower or 'horário' in mensagem_lower or 'endereço' in mensagem_lower:
+    elif mensagem_normalizada in {'4', '4️⃣'} or 'horario' in mensagem_normalizada or 'endereco' in mensagem_normalizada:
         return (
             "📍 *Drogaria Cloe*\n\n"
             "⏰ *Horário de atendimento:*\n"
@@ -312,12 +634,12 @@ def processar_mensagem_atendimento(mensagem, numero_cliente):
         # Resposta padrão para mensagens não reconhecidas
         return (
             "Recebi sua mensagem! 📩\n\n"
-            "Um de nossos atendentes responderá em breve.\n\n"
             "Se preferir, escolha uma opção:\n"
             "1️⃣ Medicamentos\n"
             "2️⃣ Fazer pedido\n"
             "3️⃣ Atendente\n"
-            "4️⃣ Horário e endereço"
+            "4️⃣ Horário e endereço\n"
+            "5️⃣ Ver catálogo de produtos"
             f"{OPCAO_ATENDENTE}"
         )
 
@@ -430,6 +752,32 @@ def test_deteccao_humano():
     return jsonify({
         'mensagem': mensagem,
         'solicitacao_humano': detectar_solicitacao_humano(mensagem)
+    }), 200
+
+
+@app.route('/catalogo', methods=['GET'])
+def visualizar_catalogo():
+    """Exibe o catálogo no navegador em formato JSON e texto."""
+    catalogo = carregar_catalogo()
+    categoria = request.args.get('categoria', '').strip()
+    busca = request.args.get('busca', '').strip()
+
+    if busca:
+        resultados = buscar_produto(busca, catalogo)
+        return jsonify({
+            'busca': busca,
+            'total_encontrado': len(resultados),
+            'resultados': resultados
+        }), 200
+
+    texto = formatar_catalogo_texto(catalogo, categoria=categoria if categoria else None)
+
+    return jsonify({
+        'categoria_filtrada': categoria or None,
+        'total_categorias': len(catalogo.get('categorias', [])),
+        'total_produtos': len(catalogo.get('produtos', [])),
+        'texto_formatado': texto,
+        'catalogo': catalogo
     }), 200
 
 

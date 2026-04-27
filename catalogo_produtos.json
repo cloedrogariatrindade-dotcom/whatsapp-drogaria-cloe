@@ -1,0 +1,118 @@
+{
+  "moeda": "BRL",
+  "categorias": [
+    {
+      "id": "medicamentos",
+      "nome": "Medicamentos",
+      "descricao": "Analgésicos, antigripais e itens para dores e febre."
+    },
+    {
+      "id": "higiene",
+      "nome": "Higiene",
+      "descricao": "Produtos de higiene pessoal e cuidados diários."
+    },
+    {
+      "id": "beleza",
+      "nome": "Beleza",
+      "descricao": "Cuidados com pele, cabelo e estética."
+    },
+    {
+      "id": "infantil",
+      "nome": "Infantil",
+      "descricao": "Itens para bebês e crianças."
+    },
+    {
+      "id": "vitaminas",
+      "nome": "Vitaminas e Suplementos",
+      "descricao": "Vitaminas para suporte diário e imunidade."
+    }
+  ],
+  "produtos": [
+    {
+      "id": "med_001",
+      "categoria": "medicamentos",
+      "nome": "Dipirona 500mg (20 comprimidos)",
+      "descricao": "Indicado para dor e febre.",
+      "preco": 8.9,
+      "imagem_url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Dipirona_PNG.png/960px-Dipirona_PNG.png"
+    },
+    {
+      "id": "med_002",
+      "categoria": "medicamentos",
+      "nome": "Paracetamol 750mg (20 comprimidos)",
+      "descricao": "Auxilia no alívio de dores leves e moderadas.",
+      "preco": 12.5
+    },
+    {
+      "id": "med_003",
+      "categoria": "medicamentos",
+      "nome": "Ibuprofeno 600mg (20 comprimidos)",
+      "descricao": "Ação analgésica e anti-inflamatória.",
+      "preco": 18.9
+    },
+    {
+      "id": "hig_001",
+      "categoria": "higiene",
+      "nome": "Sabonete Líquido Antisséptico 250ml",
+      "descricao": "Limpeza suave e proteção diária.",
+      "preco": 14.9
+    },
+    {
+      "id": "hig_002",
+      "categoria": "higiene",
+      "nome": "Creme Dental 90g",
+      "descricao": "Proteção contra cáries e hálito fresco.",
+      "preco": 6.5
+    },
+    {
+      "id": "hig_003",
+      "categoria": "higiene",
+      "nome": "Enxaguante Bucal 500ml",
+      "descricao": "Combate bactérias e ajuda na higiene completa.",
+      "preco": 17.9
+    },
+    {
+      "id": "bel_001",
+      "categoria": "beleza",
+      "nome": "Protetor Solar FPS 50 (120ml)",
+      "descricao": "Proteção UVA/UVB para uso diário.",
+      "preco": 42.9,
+      "imagem_url": "http://damoo.ae/cdn/shop/files/jennifer-s-face-body-sunscreen-lotion-spf-50-120ml-broad-spectrum-uva-uvb-protection-water-resistant-hydrating-radiance-boosting-formula-default-title-sunscreen-5055810044220-49503018811711.webp?v=1748249224"
+    },
+    {
+      "id": "bel_002",
+      "categoria": "beleza",
+      "nome": "Shampoo Fortalecedor 400ml",
+      "descricao": "Ajuda no fortalecimento dos fios.",
+      "preco": 24.9
+    },
+    {
+      "id": "inf_001",
+      "categoria": "infantil",
+      "nome": "Fralda Infantil G (30 unidades)",
+      "descricao": "Conforto e absorção para o dia e noite.",
+      "preco": 58.9
+    },
+    {
+      "id": "inf_002",
+      "categoria": "infantil",
+      "nome": "Lenço Umedecido (100 unidades)",
+      "descricao": "Limpeza delicada para bebês.",
+      "preco": 12.9
+    },
+    {
+      "id": "vit_001",
+      "categoria": "vitaminas",
+      "nome": "Vitamina C 1g (30 comprimidos)",
+      "descricao": "Suporte para imunidade e energia diária.",
+      "preco": 29.9
+    },
+    {
+      "id": "vit_002",
+      "categoria": "vitaminas",
+      "nome": "Multivitamínico A-Z (60 cápsulas)",
+      "descricao": "Complemento diário de vitaminas e minerais.",
+      "preco": 39.9
+    }
+  ]
+}
