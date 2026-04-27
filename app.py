@@ -152,34 +152,23 @@ def notificar_atendente(numero, mensagem, registro):
 
 
 def processar_solicitacao_atendimento_humano(numero_cliente, mensagem):
-    """Processa solicitação de atendimento humano com prioridade máxima."""
-    em_horario = esta_em_horario_atendimento()
-    status = 'pendente_dentro_horario' if em_horario else 'pendente_fora_horario'
-
+    """Processa solicitação de atendimento humano (apenas dentro do horário)."""
     registro = salvar_solicitacao_atendimento(
         numero=numero_cliente,
         mensagem=mensagem,
-        status=status
+        status='pendente_dentro_horario'
     )
 
     notificar_atendente(numero_cliente, mensagem, registro)
 
     logger.info(
-        "🙋 Solicitação de atendimento humano registrada | número=%s | em_horario=%s",
-        numero_cliente,
-        em_horario
+        "🙋 Solicitação de atendimento humano registrada | número=%s | em_horario=True",
+        numero_cliente
     )
 
-    if em_horario:
-        return (
-            "Entendi! Vou encaminhar seu atendimento para um atendente humano. "
-            "Um farmacêutico entrará em contato com você em breve. ⏳"
-            f"{OPCAO_ATENDENTE}"
-        )
-
     return (
-        "Entendi! Registramos sua solicitação de atendimento humano. "
-        "No momento estamos fora do horário, mas um atendente retornará no próximo expediente. ⏰"
+        "Entendi! Vou encaminhar seu atendimento para um atendente humano. "
+        "Um farmacêutico entrará em contato com você em breve. ⏳"
         f"{OPCAO_ATENDENTE}"
     )
 
@@ -208,8 +197,8 @@ def webhook_verify():
 def webhook_receive():
     """
     Recebe mensagens do WhatsApp enviadas pela Meta.
-    Processa solicitação de atendimento humano com prioridade máxima,
-    depois aplica as regras de horário.
+    Primeiro aplica as regras de horário e só permite atendimento humano
+    quando estiver dentro do expediente.
     """
     try:
         data = request.get_json()
@@ -238,17 +227,16 @@ def webhook_receive():
                         text_received = message['text']['body']
                         logger.info(f"💬 Mensagem de {from_number}: {text_received}")
 
-                        # PRIORIDADE MÁXIMA: solicitação de atendimento humano
-                        if detectar_solicitacao_humano(text_received):
-                            resposta = processar_solicitacao_atendimento_humano(from_number, text_received)
+                        # NOVA PRIORIDADE: horário primeiro
+                        if not esta_em_horario_atendimento():
+                            # FORA DO HORÁRIO: sempre mensagem padrão (ignora pedido de atendente)
+                            resposta = obter_mensagem_fora_horario()
                         else:
-                            # Fluxo padrão de horário
-                            if esta_em_horario_atendimento():
-                                # DENTRO DO HORÁRIO: Responder normalmente
-                                resposta = processar_mensagem_atendimento(text_received, from_number)
+                            # DENTRO DO HORÁRIO: decidir entre atendente humano ou chatbot padrão
+                            if detectar_solicitacao_humano(text_received):
+                                resposta = processar_solicitacao_atendimento_humano(from_number, text_received)
                             else:
-                                # FORA DO HORÁRIO: Mensagem automática
-                                resposta = obter_mensagem_fora_horario()
+                                resposta = processar_mensagem_atendimento(text_received, from_number)
 
                         # Enviar resposta
                         enviar_mensagem(from_number, resposta)
