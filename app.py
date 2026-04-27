@@ -28,8 +28,8 @@ app = Flask(__name__)
 # ==================== CONFIGURAÇÕES ====================
 # IMPORTANTE: Preencha estas variáveis com seus dados
 VERIFY_TOKEN = "_fc-RmdJR4Yre31lBctiqGPVP9B2TizYdVxgz3N4xiQ"
-WHATSAPP_TOKEN = "COLE_SEU_TOKEN_AQUI"  # Token que você copiou da Meta
-PHONE_NUMBER_ID = "111747642811588"  # ID do número que apareceu na tela
+WHATSAPP_TOKEN = "EAAQ41xdHHfkBRVUga4AIlgnZBkLEIUn6Nq9TkInKwAVvGSMUsrPzvDa6KvZA2Ga5afUs4DH8kTYQe5QMhWZC9UDHjSwRijaGwoqJ7xWXTKPTtRIpcZCqo0jkSpgTAPQ1I5fUH1OfGtgsovUKLa1DLCSi1GD4FEq7ZCymHZBZBBZBAL0BxSnFZAPj7HGGvZAFMzXMgTZARZAlcbbYnEsGLLl2psnZCHbrZBRE15BZC9gnFrJR7IJEfRfwVU1oi3vZAxDduDP2mYQyXYZCBJJgPIEnQOSmw4kW3aZAUz2hFUc0MC"  # Token que você copiou da Meta
+PHONE_NUMBER_ID = "1117476428115889"  # ID do número que apareceu na tela
 
 # Fuso horário
 TIMEZONE = pytz.timezone('America/Sao_Paulo')

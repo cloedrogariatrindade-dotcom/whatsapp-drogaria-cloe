@@ -24,7 +24,10 @@ import unicodedata
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-import pandas as pd
+try:
+    import pandas as pd
+except ImportError:
+    pd = None  # pandas não disponível no ambiente de deploy
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CATALOGO_PADRAO_PATH = os.path.join(BASE_DIR, "catalogo_produtos.json")
