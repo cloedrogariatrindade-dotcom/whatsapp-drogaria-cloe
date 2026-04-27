@@ -142,7 +142,7 @@ def obter_mensagem_fora_horario(nome_cliente=None, referencia=None):
 
     return (
         f"{saudacao}\n\n"
-        "Sou a Cloé da Drogaria Cloé! 💊\n\n"
+        "Sou seu atendente virtual da Drogaria Cloé! 💊\n\n"
         "Nosso horário de atendimento é:\n"
         "- *Seg a sex:* 8h às 20h\n"
         "- *Sáb:* 9h às 20h\n"
