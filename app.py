@@ -5,7 +5,7 @@ WhatsApp Business API Webhook - Drogaria Cloe
 Sistema de automação com regras de horário de atendimento
 """
 
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_from_directory
 from werkzeug.utils import secure_filename
 import requests
 import logging
@@ -15,6 +15,7 @@ import os
 import json
 import hashlib
 import unicodedata
+import uuid
 
 from importar_asasys import import_asasys_file
 
@@ -44,7 +45,17 @@ UPLOAD_DIR = os.path.join(BASE_DIR, 'uploads_asasys')
 ULTIMO_UPLOAD_ASASYS_FILE = os.path.join(BASE_DIR, 'ultimo_upload_asasys.json')
 RELATORIO_IMPORTACAO_FILE = os.path.join(BASE_DIR, 'relatorio_importacao_asasys.json')
 
+# Promoções e encartes
+PROMOCOES_FILE = os.path.join(BASE_DIR, 'promocoes.json')
+PROMOCOES_UPLOAD_DIR = os.path.join(BASE_DIR, 'uploads', 'promocoes')
+PROMOCOES_CATEGORIAS = {'encarte_semanal', 'promocao', 'produto_destaque', 'novidade'}
+ALLOWED_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp'}
+MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024
+
+app.config['MAX_CONTENT_LENGTH'] = MAX_IMAGE_UPLOAD_BYTES
+
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+os.makedirs(PROMOCOES_UPLOAD_DIR, exist_ok=True)
 
 CATALOGO_ESTADO_CACHE = {
     'mtime': None,
@@ -558,6 +569,130 @@ def extrair_termo_preco(mensagem_normalizada):
     return ''
 
 
+# ==================== PROMOÇÕES / ENCARTES ====================
+def carregar_promocoes():
+    """Carrega promoções do arquivo JSON."""
+    estrutura_padrao = {'categorias': sorted(list(PROMOCOES_CATEGORIAS)), 'promocoes': []}
+
+    if not os.path.exists(PROMOCOES_FILE):
+        return estrutura_padrao
+
+    try:
+        with open(PROMOCOES_FILE, 'r', encoding='utf-8') as arquivo:
+            dados = json.load(arquivo)
+
+        promocoes = dados.get('promocoes', []) if isinstance(dados, dict) else []
+        categorias = dados.get('categorias', []) if isinstance(dados, dict) else []
+
+        if not isinstance(promocoes, list):
+            promocoes = []
+        if not isinstance(categorias, list):
+            categorias = []
+
+        categorias_sanitizadas = sorted(set(categorias) | PROMOCOES_CATEGORIAS)
+        return {'categorias': categorias_sanitizadas, 'promocoes': promocoes}
+    except (json.JSONDecodeError, OSError) as e:
+        logger.error(f"❌ Erro ao carregar promoções: {str(e)}")
+        return estrutura_padrao
+
+
+def salvar_promocoes(payload):
+    """Salva promoções no disco."""
+    with open(PROMOCOES_FILE, 'w', encoding='utf-8') as arquivo:
+        json.dump(payload, arquivo, ensure_ascii=False, indent=2)
+
+
+def _data_valida(data_texto):
+    if not data_texto:
+        return None
+    try:
+        return datetime.strptime(data_texto, '%Y-%m-%d').date()
+    except ValueError:
+        return None
+
+
+def promocao_esta_vigente(promocao, referencia=None):
+    """Valida se promoção está ativa e dentro do período."""
+    referencia = referencia or datetime.now(TIMEZONE).date()
+
+    if not promocao.get('ativa', False):
+        return False
+
+    inicio = _data_valida(promocao.get('data_inicio'))
+    fim = _data_valida(promocao.get('data_fim'))
+
+    if inicio and referencia < inicio:
+        return False
+    if fim and referencia > fim:
+        return False
+
+    return bool(promocao.get('url_imagem'))
+
+
+def listar_promocoes_vigentes(categoria=None):
+    """Lista promoções vigentes, opcionalmente por categoria."""
+    dados = carregar_promocoes()
+    promocoes = dados.get('promocoes', [])
+
+    resultado = []
+    for promo in promocoes:
+        if categoria and promo.get('categoria') != categoria:
+            continue
+        if promocao_esta_vigente(promo):
+            resultado.append(promo)
+
+    return resultado
+
+
+def montar_url_imagem_promocao(filename):
+    return f"{request.host_url.rstrip('/')}/imagens/promocoes/{filename}"
+
+
+def enviar_imagem_promocao(para_numero, promocao):
+    """Envia uma promoção (imagem + legenda) via WhatsApp Cloud API."""
+    if not promocao:
+        return None
+
+    titulo = promocao.get('titulo', 'Promoção')
+    descricao = promocao.get('descricao', '')
+    legenda = titulo if not descricao else f"{titulo}\n{descricao}"
+
+    return enviar_imagem(
+        para_numero=para_numero,
+        imagem_url=promocao.get('url_imagem'),
+        legenda=legenda[:1024]
+    )
+
+
+def obter_promocoes_para_envio():
+    """Prioriza encarte semanal e depois outras promoções vigentes."""
+    encartes = listar_promocoes_vigentes(categoria='encarte_semanal')
+    outras = listar_promocoes_vigentes()
+
+    ids_encarte = {item.get('id') for item in encartes}
+    outras_filtradas = [item for item in outras if item.get('id') not in ids_encarte]
+
+    return encartes + outras_filtradas
+
+
+def detectar_intencao_promocao(mensagem_normalizada):
+    """Detecta pedidos de promoções/ofertas/encartes na conversa."""
+    gatilhos = {
+        'promocao', 'promocoes', 'promoção', 'promoções',
+        'oferta', 'ofertas', 'desconto', 'descontos',
+        'encarte', 'encartes'
+    }
+    return any(termo in mensagem_normalizada for termo in gatilhos)
+
+
+def mensagem_catalogo_temporariamente_indisponivel():
+    """Mensagem padrão enquanto o catálogo do ASASYS é preparado."""
+    return (
+        "No momento, para consultar produtos e preços, é só falar com nossa equipe! 😊 "
+        "Digite 'atendente' ou me conte o que você precisa que te ajudo a conectar com um farmacêutico!"
+    )
+
+
 def enviar_imagem(para_numero, imagem_url, legenda=None):
     """Envia imagem via WhatsApp Cloud API (uso futuro no catálogo)."""
     if not imagem_url:
@@ -660,8 +795,16 @@ def webhook_receive():
                             else:
                                 resposta = processar_mensagem_atendimento(text_received, from_number)
 
-                        # Enviar resposta
-                        enviar_mensagem(from_number, resposta)
+                        # Enviar resposta (texto e, quando aplicável, imagens de promoção)
+                        if isinstance(resposta, dict):
+                            texto_resposta = resposta.get('texto')
+                            if texto_resposta:
+                                enviar_mensagem(from_number, texto_resposta)
+
+                            for promocao in resposta.get('promocoes', []):
+                                enviar_imagem_promocao(from_number, promocao)
+                        elif isinstance(resposta, str) and resposta.strip():
+                            enviar_mensagem(from_number, resposta)
 
                     # Marcar mensagem como lida
                     marcar_como_lida(message_id)
@@ -678,7 +821,6 @@ def processar_mensagem_atendimento(mensagem, numero_cliente):
     """Processa mensagens em horário de atendimento com conversa natural."""
     mensagem_original = (mensagem or '').strip()
     mensagem_normalizada = normalizar_texto(mensagem_original)
-    catalogo = carregar_catalogo()
 
     if not mensagem_normalizada:
         return "Pode me mandar sua dúvida? 😊 Estou aqui para te ajudar!"
@@ -710,51 +852,31 @@ def processar_mensagem_atendimento(mensagem, numero_cliente):
             "Se quiser, também te ajudo a encontrar um produto agora 😊"
         )
 
-    categoria_detectada = detectar_categoria_na_mensagem(mensagem_normalizada, catalogo)
+    # PROMOÇÕES / ENCARTES
+    if detectar_intencao_promocao(mensagem_normalizada):
+        promocoes = obter_promocoes_para_envio()
 
-    # Catálogo conversacional
-    if any(termo in mensagem_normalizada for termo in ['catalogo', 'catálogo', 'produtos', 'precos', 'preços', 'o que voces vendem', 'o que vocês vendem']):
-        if categoria_detectada:
-            return formatar_lista_categoria_conversacional(catalogo, categoria_detectada)
+        if promocoes:
+            return {
+                'texto': "Olha só nossas promoções desta semana! 🎉",
+                'promocoes': promocoes,
+            }
 
         return (
-            "Temos diversos produtos! Me conta o que você está procurando? "
-            "Pode ser medicamento, produtos de higiene, beleza, infantil, vitaminas... qual te interessa?"
+            "No momento estamos atualizando nossos encartes 😊 "
+            "Digite 'atendente' que te conecto com nossa equipe para consultar as ofertas atuais."
         )
 
-    if categoria_detectada:
-        return formatar_lista_categoria_conversacional(catalogo, categoria_detectada)
-
-    # Consulta de preço específica
-    if any(termo in mensagem_normalizada for termo in ['quanto custa', 'preco de', 'valor de', 'valor do', 'preco do']):
-        termo_preco = extrair_termo_preco(mensagem_normalizada)
-        resultados = buscar_produto(termo_preco, catalogo) if termo_preco else []
-
-        if resultados:
-            produto = resultados[0]
-            return (
-                f"{produto.get('nome', 'Esse produto')} está por {formatar_preco(produto.get('preco'))}. "
-                "Se quiser, eu já separo para você 😊"
-            )
-
-        return "Não achei esse item no momento 😕 Se quiser, me diga o nome completo que eu procuro de novo."
-
-    # Busca de produto por menção direta
-    if mensagem_normalizada not in {'remedio', 'remedios', 'medicamento', 'medicamentos', 'dipirona'}:
-        produto_citado = detectar_produto_na_mensagem(mensagem_normalizada, catalogo)
-        if not produto_citado and len(mensagem_normalizada.split()) <= 4:
-            resultados_rapidos = buscar_produto(mensagem_original, catalogo)
-            produto_citado = resultados_rapidos[0] if resultados_rapidos else None
-
-        if produto_citado:
-            return (
-                f"Temos sim! {produto_citado.get('nome', 'Esse produto')} está {formatar_preco(produto_citado.get('preco'))}. "
-                "Quer que eu separe para você? 😊"
-            )
-
-    # Intenção de medicamentos
-    if any(termo in mensagem_normalizada for termo in ['remedio', 'remedios', 'medicamento', 'medicamentos', 'dipirona']):
-        return "Claro! Qual medicamento você precisa? Pode me passar o nome ou a foto da receita 📸"
+    # CATÁLOGO TEMPORARIAMENTE DESABILITADO
+    # Mantemos as funções de catálogo no código para reativação rápida
+    # após conclusão da integração definitiva com o ASASYS.
+    if any(termo in mensagem_normalizada for termo in [
+        'catalogo', 'catálogo', 'produtos', 'precos', 'preços',
+        'o que voces vendem', 'o que vocês vendem', 'quanto custa',
+        'preco de', 'preço de', 'valor de', 'valor do', 'preco do',
+        'medicamento', 'medicamentos', 'remedio', 'remédios', 'remedios'
+    ]):
+        return mensagem_catalogo_temporariamente_indisponivel()
 
     # Pedido/compra
     if any(termo in mensagem_normalizada for termo in ['pedido', 'comprar', 'compra', 'entrega']):
@@ -762,21 +884,6 @@ def processar_mensagem_atendimento(mensagem, numero_cliente):
             "Perfeito! Me manda os produtos que você precisa (ou a foto da receita 📸) "
             "que eu te ajudo com o pedido."
         )
-
-    # Busca explícita
-    if mensagem_normalizada.startswith('buscar '):
-        termo_busca = mensagem_original[7:].strip()
-        resultados = buscar_produto(termo_busca, catalogo)
-
-        if resultados:
-            linhas = [f"Encontrei estes itens para {termo_busca}:", ""]
-            for produto in resultados[:8]:
-                linhas.append(f"▫️ {produto.get('nome', 'Produto')} - {formatar_preco(produto.get('preco'))}")
-            linhas.append("")
-            linhas.append("Se quiser, eu já te ajudo com o pedido 🙂")
-            return '\n'.join(linhas)
-
-        return f"Ainda não encontrei {termo_busca} no catálogo. Quer que eu te mostre opções parecidas?"
 
     return (
         "Desculpa, não entendi bem 😅 Pode me explicar melhor o que você precisa? "
@@ -997,6 +1104,147 @@ def visualizar_catalogo():
         'catalogo': catalogo,
         'estado_catalogo': catalogo_foi_atualizado()
     }), 200
+
+
+@app.route('/admin/promocoes-ui', methods=['GET'])
+def admin_promocoes_ui():
+    """Serve interface simples para gestão de promoções."""
+    return send_from_directory(BASE_DIR, 'admin_promocoes.html')
+
+
+@app.route('/admin/promocoes', methods=['GET'])
+def listar_promocoes_admin():
+    """Lista todas as promoções cadastradas."""
+    return jsonify(carregar_promocoes()), 200
+
+
+@app.route('/admin/adicionar-promocao', methods=['POST'])
+def adicionar_promocao_admin():
+    """Adiciona promoção manualmente por JSON ou form-data."""
+    payload = request.get_json(silent=True) or request.form.to_dict()
+
+    titulo = (payload.get('titulo') or '').strip()
+    descricao = (payload.get('descricao') or '').strip()
+    url_imagem = (payload.get('url_imagem') or '').strip()
+    categoria = (payload.get('categoria') or 'promocao').strip()
+    ativa_raw = payload.get('ativa', True)
+    data_inicio = (payload.get('data_inicio') or '').strip()
+    data_fim = (payload.get('data_fim') or '').strip()
+
+    if not titulo:
+        return jsonify({'status': 'error', 'message': 'Campo obrigatório: titulo'}), 400
+
+    if not url_imagem:
+        return jsonify({'status': 'error', 'message': 'Campo obrigatório: url_imagem'}), 400
+
+    if categoria not in PROMOCOES_CATEGORIAS:
+        return jsonify({
+            'status': 'error',
+            'message': f"Categoria inválida. Use: {', '.join(sorted(PROMOCOES_CATEGORIAS))}"
+        }), 400
+
+    inicio_validado = _data_valida(data_inicio) if data_inicio else None
+    fim_validado = _data_valida(data_fim) if data_fim else None
+
+    if data_inicio and not inicio_validado:
+        return jsonify({'status': 'error', 'message': 'data_inicio inválida. Use YYYY-MM-DD'}), 400
+    if data_fim and not fim_validado:
+        return jsonify({'status': 'error', 'message': 'data_fim inválida. Use YYYY-MM-DD'}), 400
+    if inicio_validado and fim_validado and inicio_validado > fim_validado:
+        return jsonify({'status': 'error', 'message': 'data_inicio não pode ser maior que data_fim'}), 400
+
+    ativa = str(ativa_raw).lower() in {'true', '1', 'sim', 'yes'} if isinstance(ativa_raw, str) else bool(ativa_raw)
+
+    dados = carregar_promocoes()
+    nova_promocao = {
+        'id': uuid.uuid4().hex,
+        'titulo': titulo,
+        'descricao': descricao,
+        'url_imagem': url_imagem,
+        'categoria': categoria,
+        'ativa': ativa,
+        'data_inicio': data_inicio or None,
+        'data_fim': data_fim or None,
+        'criado_em': datetime.now(TIMEZONE).isoformat()
+    }
+
+    dados['promocoes'].append(nova_promocao)
+    salvar_promocoes(dados)
+
+    return jsonify({'status': 'ok', 'promocao': nova_promocao}), 201
+
+
+@app.route('/admin/promocao/<promocao_id>/ativar', methods=['PUT'])
+def ativar_promocao_admin(promocao_id):
+    """Ativa ou desativa uma promoção por ID."""
+    dados = carregar_promocoes()
+    payload = request.get_json(silent=True) or {}
+
+    for promocao in dados.get('promocoes', []):
+        if promocao.get('id') == promocao_id:
+            if 'ativa' in payload:
+                ativa = bool(payload.get('ativa'))
+            else:
+                ativa = not bool(promocao.get('ativa', False))
+
+            promocao['ativa'] = ativa
+            promocao['atualizado_em'] = datetime.now(TIMEZONE).isoformat()
+            salvar_promocoes(dados)
+
+            return jsonify({'status': 'ok', 'promocao': promocao}), 200
+
+    return jsonify({'status': 'error', 'message': 'Promoção não encontrada'}), 404
+
+
+@app.route('/admin/promocao/<promocao_id>', methods=['DELETE'])
+def deletar_promocao_admin(promocao_id):
+    """Remove uma promoção por ID."""
+    dados = carregar_promocoes()
+    promocoes = dados.get('promocoes', [])
+
+    restante = [item for item in promocoes if item.get('id') != promocao_id]
+    if len(restante) == len(promocoes):
+        return jsonify({'status': 'error', 'message': 'Promoção não encontrada'}), 404
+
+    dados['promocoes'] = restante
+    salvar_promocoes(dados)
+    return jsonify({'status': 'ok', 'message': 'Promoção removida com sucesso'}), 200
+
+
+@app.route('/admin/upload-imagem', methods=['POST'])
+def upload_imagem_promocao():
+    """Upload de imagem de promoção (max 5MB, jpg/jpeg/png/webp)."""
+    arquivo = request.files.get('imagem')
+
+    if not arquivo or not arquivo.filename:
+        return jsonify({'status': 'error', 'message': "Envie o arquivo no campo 'imagem'."}), 400
+
+    nome_original = secure_filename(arquivo.filename)
+    ext = os.path.splitext(nome_original)[1].lower()
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
+        return jsonify({'status': 'error', 'message': 'Formato inválido. Use JPG, JPEG, PNG ou WEBP.'}), 400
+
+    nome_salvo = f"{datetime.now(TIMEZONE).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:10]}{ext}"
+    caminho = os.path.join(PROMOCOES_UPLOAD_DIR, nome_salvo)
+    arquivo.save(caminho)
+
+    url_imagem = montar_url_imagem_promocao(nome_salvo)
+
+    return jsonify({
+        'status': 'ok',
+        'arquivo': {
+            'nome_original': arquivo.filename,
+            'nome_salvo': nome_salvo,
+            'caminho': caminho,
+            'url': url_imagem,
+        }
+    }), 201
+
+
+@app.route('/imagens/promocoes/<path:filename>', methods=['GET'])
+def servir_imagem_promocao(filename):
+    """Serve imagens de promoções salvas localmente."""
+    return send_from_directory(PROMOCOES_UPLOAD_DIR, filename)
 
 
 # ==================== INICIALIZAÇÃO ====================

@@ -1,0 +1,21 @@
+{
+  "categorias": [
+    "encarte_semanal",
+    "novidade",
+    "produto_destaque",
+    "promocao"
+  ],
+  "promocoes": [
+    {
+      "id": "encarte_demo_001",
+      "categoria": "encarte_semanal",
+      "titulo": "Encarte da Semana",
+      "descricao": "Confira nossas ofertas atualizadas da semana.",
+      "url_imagem": "https://marketplace.canva.com/EAGBQ5uwbzk/1/0/1131w/canva-green-red-yellow-retro-illustrated-flower-summer-sale-flyer-7a3RxiFTTTI.jpg",
+      "ativa": false,
+      "data_inicio": null,
+      "data_fim": null,
+      "criado_em": "2026-04-27T00:00:00-03:00"
+    }
+  ]
+}

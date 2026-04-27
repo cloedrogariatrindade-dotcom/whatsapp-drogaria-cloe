@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin de Promoções</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; background: #f5f7fb; color: #1f2937; }
+    .container { max-width: 1000px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+    h1, h2 { margin-top: 0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { font-weight: 600; margin-bottom: 6px; display: block; }
+    input, select, textarea, button { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #d1d5db; box-sizing: border-box; }
+    button { cursor: pointer; font-weight: 700; }
+    .btn-primary { background: #2563eb; color: #fff; border: none; }
+    .btn-danger { background: #dc2626; color: #fff; border: none; }
+    .btn-muted { background: #e5e7eb; border: none; }
+    .status { margin-top: 10px; font-size: 14px; }
+    .preview { max-width: 220px; max-height: 220px; border-radius: 8px; border: 1px solid #e5e7eb; object-fit: cover; }
+    .promo-item { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-top: 10px; background: #fff; }
+    .promo-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .promo-actions button { width: auto; padding: 8px 12px; }
+    .chip { display: inline-block; padding: 4px 8px; border-radius: 999px; font-size: 12px; background: #eef2ff; margin-right: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📣 Admin de Promoções</h1>
+
+    <div class="card">
+      <h2>1) Upload de imagem</h2>
+      <input id="imagemInput" type="file" accept="image/png,image/jpeg,image/webp" />
+      <div style="margin-top:10px;display:flex;gap:14px;align-items:flex-start;">
+        <img id="previewImagem" class="preview" alt="Pré-visualização" />
+        <div style="flex:1;">
+          <button id="btnUpload" class="btn-primary" type="button">Fazer upload</button>
+          <p><strong>URL gerada:</strong></p>
+          <input id="urlImagem" type="text" placeholder="URL da imagem após upload" />
+        </div>
+      </div>
+      <div id="statusUpload" class="status"></div>
+    </div>
+
+    <div class="card">
+      <h2>2) Cadastrar promoção</h2>
+      <form id="formPromocao">
+        <div class="grid">
+          <div>
+            <label for="titulo">Título *</label>
+            <input id="titulo" required />
+          </div>
+          <div>
+            <label for="categoria">Categoria *</label>
+            <select id="categoria" required>
+              <option value="encarte_semanal">encarte_semanal</option>
+              <option value="promocao">promocao</option>
+              <option value="produto_destaque">produto_destaque</option>
+              <option value="novidade">novidade</option>
+            </select>
+          </div>
+          <div>
+            <label for="dataInicio">Data início</label>
+            <input id="dataInicio" type="date" />
+          </div>
+          <div>
+            <label for="dataFim">Data fim</label>
+            <input id="dataFim" type="date" />
+          </div>
+        </div>
+
+        <label for="descricao" style="margin-top:10px;">Descrição</label>
+        <textarea id="descricao" rows="3"></textarea>
+
+        <label for="urlImagem" style="margin-top:10px;">URL da imagem *</label>
+        <input id="urlImagemCadastro" required placeholder="https://thumbs.dreamstime.com/b/flat-style-illustration-featuring-person-holding-megaphone-container-symbolizing-online-marketing-individual-depicted-411933302.jpg" />
+
+        <label style="margin-top:10px;"><input id="ativa" type="checkbox" checked style="width:auto;margin-right:6px;" />Ativa</label>
+
+        <button class="btn-primary" type="submit" style="margin-top:10px;">Adicionar promoção</button>
+      </form>
+      <div id="statusCadastro" class="status"></div>
+    </div>
+
+    <div class="card">
+      <h2>3) Promoções cadastradas</h2>
+      <button id="btnAtualizar" class="btn-muted" type="button">Atualizar lista</button>
+      <div id="listaPromocoes"></div>
+    </div>
+  </div>
+
+  <script>
+    const imagemInput = document.getElementById('imagemInput');
+    const previewImagem = document.getElementById('previewImagem');
+    const btnUpload = document.getElementById('btnUpload');
+    const statusUpload = document.getElementById('statusUpload');
+    const urlImagem = document.getElementById('urlImagem');
+    const urlImagemCadastro = document.getElementById('urlImagemCadastro');
+    const formPromocao = document.getElementById('formPromocao');
+    const statusCadastro = document.getElementById('statusCadastro');
+    const listaPromocoes = document.getElementById('listaPromocoes');
+    const btnAtualizar = document.getElementById('btnAtualizar');
+
+    imagemInput.addEventListener('change', () => {
+      const file = imagemInput.files?.[0];
+      if (!file) return;
+      previewImagem.src = URL.createObjectURL(file);
+    });
+
+    btnUpload.addEventListener('click', async () => {
+      const file = imagemInput.files?.[0];
+      if (!file) {
+        statusUpload.textContent = 'Selecione uma imagem primeiro.';
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('imagem', file);
+
+      statusUpload.textContent = 'Enviando...';
+      const resp = await fetch('/admin/upload-imagem', { method: 'POST', body: formData });
+      const data = await resp.json();
+
+      if (!resp.ok) {
+        statusUpload.textContent = `Erro: ${data.message || 'falha no upload'}`;
+        return;
+      }
+
+      urlImagem.value = data.arquivo.url;
+      urlImagemCadastro.value = data.arquivo.url;
+      statusUpload.textContent = 'Upload concluído com sucesso!';
+    });
+
+    formPromocao.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const payload = {
+        titulo: document.getElementById('titulo').value.trim(),
+        descricao: document.getElementById('descricao').value.trim(),
+        categoria: document.getElementById('categoria').value,
+        url_imagem: urlImagemCadastro.value.trim(),
+        ativa: document.getElementById('ativa').checked,
+        data_inicio: document.getElementById('dataInicio').value || null,
+        data_fim: document.getElementById('dataFim').value || null
+      };
+
+      statusCadastro.textContent = 'Salvando...';
+      const resp = await fetch('/admin/adicionar-promocao', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+
+      if (!resp.ok) {
+        statusCadastro.textContent = `Erro: ${data.message || 'falha ao cadastrar'}`;
+        return;
+      }
+
+      statusCadastro.textContent = 'Promoção cadastrada com sucesso!';
+      formPromocao.reset();
+      await carregarPromocoes();
+    });
+
+    async function alterarStatus(id, ativa) {
+      const resp = await fetch(`/admin/promocao/${id}/ativar`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ativa })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        alert(data.message || 'Erro ao alterar status');
+        return;
+      }
+      await carregarPromocoes();
+    }
+
+    async function deletarPromocao(id) {
+      if (!confirm('Deseja realmente deletar esta promoção?')) return;
+      const resp = await fetch(`/admin/promocao/${id}`, { method: 'DELETE' });
+      const data = await resp.json();
+      if (!resp.ok) {
+        alert(data.message || 'Erro ao deletar promoção');
+        return;
+      }
+      await carregarPromocoes();
+    }
+
+    async function carregarPromocoes() {
+      listaPromocoes.innerHTML = 'Carregando...';
+      const resp = await fetch('/admin/promocoes');
+      const data = await resp.json();
+
+      const promocoes = data.promocoes || [];
+      if (!promocoes.length) {
+        listaPromocoes.innerHTML = '<p>Nenhuma promoção cadastrada ainda.</p>';
+        return;
+      }
+
+      listaPromocoes.innerHTML = '';
+      promocoes.forEach((promo) => {
+        const item = document.createElement('div');
+        item.className = 'promo-item';
+        item.innerHTML = `
+          <div>
+            <span class="chip">${promo.categoria || 'sem_categoria'}</span>
+            <span class="chip">${promo.ativa ? 'ativa' : 'inativa'}</span>
+          </div>
+          <h3>${promo.titulo || 'Sem título'}</h3>
+          <p>${promo.descricao || ''}</p>
+          <p><small>${promo.data_inicio || '-'} até ${promo.data_fim || '-'}</small></p>
+          <img src="${promo.url_imagem}" alt="promo" class="preview" />
+          <div class="promo-actions"></div>
+        `;
+
+        const actions = item.querySelector('.promo-actions');
+
+        const btnAtivar = document.createElement('button');
+        btnAtivar.className = 'btn-primary';
+        btnAtivar.textContent = promo.ativa ? 'Desativar' : 'Ativar';
+        btnAtivar.onclick = () => alterarStatus(promo.id, !promo.ativa);
+
+        const btnDeletar = document.createElement('button');
+        btnDeletar.className = 'btn-danger';
+        btnDeletar.textContent = 'Deletar';
+        btnDeletar.onclick = () => deletarPromocao(promo.id);
+
+        actions.appendChild(btnAtivar);
+        actions.appendChild(btnDeletar);
+
+        listaPromocoes.appendChild(item);
+      });
+    }
+
+    btnAtualizar.addEventListener('click', carregarPromocoes);
+    carregarPromocoes();
+  </script>
+</body>
+</html>
